@@ -31,8 +31,7 @@ export function VariantC(props: VariantProps) {
   const limit = thresholdDollars(primary.nlv, thresholdPercent)
   const partner = (s: Shock) => secondary?.shockAt(s.spy, s.iv)
 
-  // oxlint-disable-next-line unicorn/no-array-sort -- sorts a copy; lib is ES2022, so no toSorted
-  let rows = [...primary.shocks].sort((a, b) =>
+  let rows = primary.shocks.toSorted((a, b) =>
     sort === 'improvement' && secondary
       ? (partner(b)?.total ?? 0) - b.total - ((partner(a)?.total ?? 0) - a.total)
       : a.total - b.total,

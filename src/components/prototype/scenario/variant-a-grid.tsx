@@ -261,9 +261,8 @@ export function GridContributionsView({
               {sel.clamped.length > 0 && <p className="mb-1 text-amber-700">Beta-weighted Move clamped at −99%: {sel.clamped.join(', ')}</p>}
               {sel.expired.length > 0 && <p className="mb-1 text-amber-700">{sel.expired.length} contract(s) expire within horizon</p>}
               <div className="mb-1 text-muted-foreground">Contribution by Underlying (click to open Positions)</div>
-              {[...symbols]
-                // oxlint-disable-next-line unicorn/no-array-sort -- sorts a copy; lib is ES2022
-                .sort((a, b) => (sel.byUnderlying[a] ?? 0) - (sel.byUnderlying[b] ?? 0))
+              {symbols
+                .toSorted((a, b) => (sel.byUnderlying[a] ?? 0) - (sel.byUnderlying[b] ?? 0))
                 .map((sym) => {
                   const v = sel.byUnderlying[sym] ?? 0
                   const w = selB?.byUnderlying[sym]

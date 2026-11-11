@@ -210,8 +210,7 @@ export function parseList(text: string) {
     .split(/[,\s]+/)
     .map((part) => Number(part.replace('−', '-').replace('%', '')))
     .filter((n) => Number.isFinite(n) && n > -100)
-  // oxlint-disable-next-line unicorn/no-array-sort -- sorts a copy; lib is ES2022, so no toSorted
-  return [...new Set(values)].sort((a, b) => a - b)
+  return [...new Set(values)].toSorted((a, b) => a - b)
 }
 
 export type VariantProps = {
