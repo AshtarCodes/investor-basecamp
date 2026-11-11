@@ -23,7 +23,7 @@ Done when this repo has `package.json`, `src/routes/__root.tsx`, `components.jso
 
 ## TypeScript 7
 
-`pnpm exec tsc --version` prints 7. Bump the `typescript` dependency until it does. Set `engines.node` to `>=22`.
+`pnpm exec tsc --version` prints 7. Bump the `typescript` dependency until it does. Set `engines.node` to `>=24.22.3`, and add a `.node-version` file with `24.22.3`.
 
 ## Auth on the app database
 
