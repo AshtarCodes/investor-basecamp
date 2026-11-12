@@ -152,100 +152,57 @@ export function CopyButton({ ctx, className }: { ctx: ShellContext; className?: 
   )
 }
 
-export function ScenarioStub({ ctx, selected }: { ctx: ShellContext; selected?: string }) {
-  const { view } = ctx.active
+/** Chooses the second Portfolio for the Compare view; defaults to the source of a Simulated Portfolio. */
+export function CompareBar({ ctx }: { ctx: ShellContext }) {
+  const otherId = ctx.compareWithId ?? defaultCompareId(ctx.entries, ctx.active)
+  const other = ctx.entries.find((e) => e.id === otherId) ?? ctx.active
   return (
-    <div className="h-full overflow-auto p-6">
-      <p className="text-xs text-muted-foreground">
-        Scenario view, stub. The real prototype is on branch prototype/scenario-views.
-      </p>
-      <h2 className="mt-1 text-xl font-semibold">{view.worstScenario.name} on {view.name}</h2>
-      <p className="mt-2 text-sm">
-        Worst Shock {view.worstScenario.shock}:{' '}
-        <span className={pnlClass(view.worstScenario.pnl)}>{usd(view.worstScenario.pnl)}</span>
-      </p>
-      <table className="mt-4 text-sm tabular-nums">
-        <tbody>
-          {view.groups.map((group) => (
-            <tr key={group.symbol} className={group.symbol === selected ? 'bg-muted' : ''}>
-              <td className="pr-6 font-medium">{group.symbol}</td>
-              <td className={pnlClass(group.worstShockPnl)}>{usd(group.worstShockPnl)}</td>
-            </tr>
+    <div className="flex shrink-0 items-center gap-2 border-b bg-background px-4 py-2 text-sm">
+      <span>{ctx.active.view.name} against</span>
+      <select
+        aria-label="Compare with"
+        className="rounded border px-1 py-0.5"
+        value={other.id}
+        onChange={(event) => ctx.setCompareWithId(event.target.value)}
+      >
+        {ctx.entries
+          .filter((e) => e.id !== ctx.active.id)
+          .map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.view.name}
+            </option>
           ))}
-        </tbody>
-      </table>
-      <Button className="mt-4" size="sm" variant="outline" onClick={() => ctx.go({ view: 'compare' })}>
-        Compare this Scenario with another Portfolio →
-      </Button>
+      </select>
+      {ctx.active.source === other.id ? (
+        <span className="text-xs text-muted-foreground">its source</span>
+      ) : null}
     </div>
   )
 }
 
-export function CompareStub({ ctx, selected }: { ctx: ShellContext; selected?: string }) {
-  const otherId = ctx.compareWithId ?? defaultCompareId(ctx.entries, ctx.active)
-  const other = ctx.entries.find((e) => e.id === otherId) ?? ctx.active
-  const a = summarize(ctx.active)
-  const b = summarize(other)
-  const rows: [string, string, string][] = [
-    ['Net Liquidation Value', usd(a.nlv), usd(b.nlv)],
-    ['Cash', usd(ctx.active.view.cash), usd(other.view.cash)],
-    ['Worst Shock', usd(a.worst), usd(b.worst)],
-    ['Over Loss Threshold', a.breach ? 'yes' : 'no', b.breach ? 'yes' : 'no'],
-  ]
-  const mine = ctx.active.view.groups.find((g) => g.symbol === selected)
-  const theirs = other.view.groups.find((g) => g.symbol === selected)
-  if (selected) {
-    rows.push([
-      `${selected} Shock P/L`,
-      mine ? usd(mine.worstShockPnl) : '—',
-      theirs ? usd(theirs.worstShockPnl) : '—',
-    ])
-  }
+const SHORTCUTS: [string, string][] = [
+  ['⌘ J', 'Jump to a Portfolio, view, or comparison'],
+  ['⌘ /', 'Next Portfolio'],
+  ['⇧ ⌘ /', 'Previous Portfolio'],
+  ['⌘ .', 'Next view'],
+  ['⌘ K', 'Add Position (Simulated Portfolio)'],
+  ['L', 'Legend'],
+  ['?', 'This list'],
+]
+
+export function ShortcutList() {
   return (
-    <div className="h-full overflow-auto p-6">
-      <p className="text-xs text-muted-foreground">
-        Compare view, stub. The real prototype is on branch prototype/scenario-views.
-      </p>
-      <h2 className="mt-1 text-xl font-semibold">Compare</h2>
-      <p className="mt-2 text-sm">
-        {ctx.active.view.name} against{' '}
-        <select
-          aria-label="Compare with"
-          className="rounded border px-1 py-0.5"
-          value={other.id}
-          onChange={(event) => ctx.setCompareWithId(event.target.value)}
-        >
-          {ctx.entries
-            .filter((e) => e.id !== ctx.active.id)
-            .map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.view.name}
-              </option>
-            ))}
-        </select>
-        {ctx.active.source === other.id ? (
-          <span className="ml-2 text-xs text-muted-foreground">its source</span>
-        ) : null}
-      </p>
-      <table className="mt-4 text-sm tabular-nums">
-        <thead className="text-left text-muted-foreground">
-          <tr>
-            <th className="pr-8 font-normal">Measure</th>
-            <th className="pr-8 font-normal">{ctx.active.view.name}</th>
-            <th className="font-normal">{other.view.name}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([label, left, right]) => (
-            <tr key={label}>
-              <td className="pr-8 text-muted-foreground">{label}</td>
-              <td className="pr-8">{left}</td>
-              <td>{right}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <p className="mb-2 text-sm font-semibold">Keyboard shortcuts</p>
+      <dl className="space-y-1.5">
+        {SHORTCUTS.map(([keys, meaning]) => (
+          <div key={keys} className="flex items-baseline justify-between gap-3">
+            <dd className="text-xs text-muted-foreground">{meaning}</dd>
+            <dt className="shrink-0 rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">{keys}</dt>
+          </div>
+        ))}
+      </dl>
+    </>
   )
 }
 
@@ -273,30 +230,4 @@ export function contextualSlots(ctx: ShellContext, extra?: ReactNode): Inspector
       </>
     ),
   }
-}
-
-const SHORTCUTS: [string, string][] = [
-  ['⌘ J', 'Jump to a Portfolio, view, or comparison'],
-  ['⌘ /', 'Next Portfolio'],
-  ['⇧ ⌘ /', 'Previous Portfolio'],
-  ['⌘ .', 'Next view'],
-  ['⌘ K', 'Add Position (Simulated Portfolio)'],
-  ['L', 'Legend'],
-  ['?', 'This list'],
-]
-
-export function ShortcutList() {
-  return (
-    <>
-      <p className="mb-2 text-sm font-semibold">Keyboard shortcuts</p>
-      <dl className="space-y-1.5">
-        {SHORTCUTS.map(([keys, meaning]) => (
-          <div key={keys} className="flex items-baseline justify-between gap-3">
-            <dd className="text-xs text-muted-foreground">{meaning}</dd>
-            <dt className="shrink-0 rounded border bg-muted px-1.5 py-0.5 font-mono text-xs">{keys}</dt>
-          </div>
-        ))}
-      </dl>
-    </>
-  )
 }

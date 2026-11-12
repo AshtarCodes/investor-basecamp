@@ -119,8 +119,8 @@ The Inspector's left rail (Net Liquidation Value, Cash, Margin Cushion, Underlyi
 
 - There is no previous-view shortcut: `⌘,` is "Settings" in Chrome and Safari on macOS, so the view toggle is `⌘.` alone. Untested in a real browser.
 - A Schwab token covers every Account at once, so the real app shows one Reconnect, not one per Account as the prototype does.
-- The Scenario and Compare views here are stubs. The real prototypes are in [09](09-scenario-and-compare-views-prototype.md).
+- On `prototype/portfolio-shell` the Scenario and Compare views are stubs. On `prototype/portfolio-flow` (that branch merged with `prototype/scenario-views`) they are the real prototypes from [09](09-scenario-and-compare-views-prototype.md), and the Inspector's Shock numbers come from the same toy engine, so the worst Shock agrees on every tab. A Hypothetical Trade added in the Inspector is not in that engine's Book, so the Scenario and Compare views don't include it.
 - A new Simulated Portfolio from a screenshot ([10](10-screenshot-extraction-prototype.md)) needs an entry point in the dropdown. Not prototyped.
 - A combined view across Accounts stays out of v1.
 
-The prototype is on branch `prototype/portfolio-shell`, out of `main`.
+The prototype is on branch `prototype/portfolio-shell`, and the whole flow (shell plus the Scenario and Compare prototypes) on `prototype/portfolio-flow`, both out of `main`.
