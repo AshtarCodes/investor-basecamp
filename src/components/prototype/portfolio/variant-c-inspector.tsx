@@ -33,7 +33,6 @@ export const variantCName = 'Inspector'
 
 // Shell hooks (prototype only): lets /prototype/shell put navigation inside the Inspector.
 export type InspectorSlots = {
-  railTitle?: ReactNode
   headerActions?: ReactNode
   onWorstShock?: () => void
   /** The shell renders the holdings rail itself and owns which Underlying is selected. */
@@ -80,7 +79,6 @@ export function VariantC({
         <InspectorRail
           portfolio={portfolio}
           actions={actions}
-          slots={slots}
           selected={selected}
           onSelect={setSelected}
         />
@@ -204,12 +202,10 @@ export function InspectorRail({
   actions,
   selected,
   onSelect,
-  slots,
   shortcuts,
 }: VariantProps & {
   selected: string
   onSelect: (symbol: string) => void
-  slots?: InspectorSlots
   /** When given: a keyboard icon beside the Legend, plus the plain L and ? keys. */
   shortcuts?: ReactNode
 }) {
@@ -310,7 +306,6 @@ export function InspectorRail({
       </aside>
       <aside className="hidden h-full min-h-0 w-72 shrink-0 flex-col border-r lg:flex">
         <AccountRail
-          slots={slots}
           portfolio={portfolio}
           actions={actions}
           nlv={nlv}
@@ -334,8 +329,7 @@ export function InspectorRail({
           />
           <aside className="absolute inset-y-0 left-0 flex w-72 animate-in flex-col bg-background shadow-xl slide-in-from-left">
             <AccountRail
-              slots={slots}
-              portfolio={portfolio}
+                  portfolio={portfolio}
               actions={actions}
               nlv={nlv}
               callLevel={callLevel}
@@ -358,7 +352,6 @@ export function InspectorRail({
 }
 
 function AccountRail({
-  slots,
   portfolio,
   actions,
   nlv,
@@ -374,7 +367,6 @@ function AccountRail({
   shortcuts?: ReactNode
   shortcutsOpen?: boolean
   onToggleShortcuts?: () => void
-  slots?: InspectorSlots
   nlv: number
   callLevel: number | undefined
   selected: string
@@ -385,14 +377,10 @@ function AccountRail({
   return (
     <>
       <div className="p-4">
-        {slots?.railTitle ?? (
-          <>
-            <p className="text-xs text-muted-foreground">
-              {portfolio.kind === 'account' ? 'Account' : 'Simulated Portfolio'}
-            </p>
-            <h1 className="text-lg font-semibold">{portfolio.name}</h1>
-          </>
-        )}
+        <p className="text-xs text-muted-foreground">
+          {portfolio.kind === 'account' ? 'Account' : 'Simulated Portfolio'}
+        </p>
+        <h1 className="text-lg font-semibold">{portfolio.name}</h1>
         <dl className="mt-3 space-y-3">
           <div>
             <dd className="text-2xl tabular-nums">{usd(nlv)}</dd>

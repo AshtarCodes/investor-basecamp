@@ -123,4 +123,4 @@ The Inspector's left rail (Net Liquidation Value, Cash, Margin Cushion, Underlyi
 - A new Simulated Portfolio from a screenshot ([10](10-screenshot-extraction-prototype.md)) needs an entry point in the dropdown. Not prototyped.
 - A combined view across Accounts stays out of v1.
 
-The prototype is on branch `prototype/portfolio-shell`, and the whole flow (shell plus the Scenario and Compare prototypes) on `prototype/portfolio-flow`, both out of `main`.
+The prototype is on branch `prototype/portfolio-shell`, and the whole flow (shell plus the Scenario and Compare prototypes) on `prototype/portfolio-flow`, both out of `main`. The flow branch carries only the winning shell, so `/prototype/shell` there has no `?variant=`; the losing shells are on `prototype/portfolio-shell`.

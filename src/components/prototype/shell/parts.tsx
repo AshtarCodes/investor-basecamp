@@ -66,7 +66,7 @@ function StatusDot({ entry }: { entry: Entry }) {
   return <span className={`mt-1.5 size-2 shrink-0 rounded-full ${tone}`} />
 }
 
-export function PortfolioRow({
+function PortfolioRow({
   entry,
   entries,
   active,

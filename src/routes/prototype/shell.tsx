@@ -1,12 +1,11 @@
-// PROTOTYPE (throwaway). Three shells around the Inspector, switchable via ?variant=, on /prototype/shell.
-// Question: how do you switch between Accounts and Simulated Portfolios, and reach the other views?
-// URL: ?variant=A|B|C&p=<portfolio id>&view=portfolio|scenario|compare
+// PROTOTYPE (throwaway). The whole Portfolio flow on /prototype/shell: switch Portfolios, then the
+// Inspector, Scenario, and Compare views. The shell settled on a top bar with contextual links.
+// URL: ?p=<portfolio id>&view=portfolio|scenario|compare&sv=grid|ranked
 
 import { useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { Button } from '#/components/ui/button.tsx'
-import { PrototypeSwitcher } from '#/components/prototype/switcher.tsx'
 import {
   addFromChain,
   addFromOcc,
@@ -35,9 +34,7 @@ import { VariantC as ScenarioRanked } from '#/components/prototype/scenario/vari
 import { VariantMain as ScenarioGrid } from '#/components/prototype/scenario/variant-main.tsx'
 import { bookFor, syncEntry } from '#/components/prototype/shell/scenario-bridge.ts'
 import { CompareBar } from '#/components/prototype/shell/parts.tsx'
-import { ShellA, shellAName } from '#/components/prototype/shell/shell-a-topbar.tsx'
-import { ShellB, shellBName } from '#/components/prototype/shell/shell-b-topbar-links.tsx'
-import { ShellC, shellCName } from '#/components/prototype/shell/shell-c-contextual.tsx'
+import { AppShell } from '#/components/prototype/shell/app-shell.tsx'
 
 const now = () => new Date().toISOString()
 
@@ -48,19 +45,10 @@ const fresh = (current: PortfolioView): PortfolioView => ({
   disconnected: false,
 })
 
-const VARIANTS = [
-  { key: 'A', name: shellAName },
-  { key: 'B', name: shellBName },
-  { key: 'C', name: shellCName },
-] as const
-
-type VariantKey = (typeof VARIANTS)[number]['key']
-
 export const Route = createFileRoute('/prototype/shell')({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { variant: VariantKey; p: string; view: ViewKey; sv: 'grid' | 'ranked' } => ({
-    variant: search.variant === 'B' || search.variant === 'C' ? search.variant : 'A',
+  ): { p: string; view: ViewKey; sv: 'grid' | 'ranked' } => ({
     p: typeof search.p === 'string' ? search.p : 'ira',
     view: search.view === 'scenario' || search.view === 'compare' ? search.view : 'portfolio',
     sv: search.sv === 'ranked' ? 'ranked' : 'grid',
@@ -69,7 +57,7 @@ export const Route = createFileRoute('/prototype/shell')({
 })
 
 function ShellPrototypeRoute() {
-  const { variant, p, view, sv } = Route.useSearch()
+  const { p, view, sv } = Route.useSearch()
   const navigate = Route.useNavigate()
   const [rawEntries, setEntries] = useState<Entry[]>(initialEntries)
   const [scenario, setScenario] = useState<Scenario>(DEFAULT_SCENARIO)
@@ -188,7 +176,7 @@ function ShellPrototypeRoute() {
   return (
     <div className="flex h-dvh flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b-2 border-zinc-900 bg-yellow-300 px-3 py-1 text-xs text-zinc-900">
-        <span className="font-mono font-bold">PROTOTYPE · shell</span>
+        <span className="font-mono font-bold">PROTOTYPE · Portfolio flow</span>
         <span>
           p={active.id} view={view}
         </span>
@@ -217,19 +205,8 @@ function ShellPrototypeRoute() {
         </Button>
       </div>
       <div className="min-h-0 flex-1">
-        {variant === 'A' ? <ShellA ctx={ctx} /> : null}
-        {variant === 'B' ? <ShellB ctx={ctx} /> : null}
-        {variant === 'C' ? <ShellC ctx={ctx} /> : null}
+        <AppShell ctx={ctx} />
       </div>
-      <PrototypeSwitcher
-        variants={VARIANTS}
-        current={variant}
-        onChange={(key) => {
-          if (key === 'A' || key === 'B' || key === 'C') {
-            void navigate({ search: (prev) => ({ ...prev, variant: key }) })
-          }
-        }}
-      />
     </div>
   )
 }
