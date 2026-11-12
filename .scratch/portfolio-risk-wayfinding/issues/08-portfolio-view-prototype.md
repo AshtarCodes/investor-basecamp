@@ -102,7 +102,7 @@ The Inspector's left rail (Net Liquidation Value, Cash, Margin Cushion, Underlyi
 | --- | --- |
 | `⌘J` | Jump palette: a Portfolio, a view, or a comparison. No button. |
 | `⌘/`, `⇧⌘/` | Next and previous Portfolio, Accounts first and then Simulated Portfolios |
-| `⌘.`, `⌘,` | Next and previous view, wrapping |
+| `⌘.` | Next view, wrapping (Portfolio, Scenario, Compare, back to Portfolio) |
 | `⌘K` | Add Position, in a Simulated Portfolio (already decided above) |
 | `L` | Legend |
 | `?` | The shortcuts list, from a keyboard icon beside the Legend |
@@ -117,7 +117,7 @@ The Inspector's left rail (Net Liquidation Value, Cash, Margin Cushion, Underlyi
 
 **Open**
 
-- `⌘,` is "Settings" in Chrome and Safari on macOS. Untested in a real browser; if the browser keeps it, pick another pair.
+- There is no previous-view shortcut: `⌘,` is "Settings" in Chrome and Safari on macOS, so the view toggle is `⌘.` alone. Untested in a real browser.
 - A Schwab token covers every Account at once, so the real app shows one Reconnect, not one per Account as the prototype does.
 - The Scenario and Compare views here are stubs. The real prototypes are in [09](09-scenario-and-compare-views-prototype.md).
 - A new Simulated Portfolio from a screenshot ([10](10-screenshot-extraction-prototype.md)) needs an entry point in the dropdown. Not prototyped.

@@ -280,7 +280,6 @@ const SHORTCUTS: [string, string][] = [
   ['⌘ /', 'Next Portfolio'],
   ['⇧ ⌘ /', 'Previous Portfolio'],
   ['⌘ .', 'Next view'],
-  ['⌘ ,', 'Previous view'],
   ['⌘ K', 'Add Position (Simulated Portfolio)'],
   ['L', 'Legend'],
   ['?', 'This list'],

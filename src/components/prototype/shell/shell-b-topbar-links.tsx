@@ -1,5 +1,5 @@
 // PROTOTYPE (throwaway). Shell B: shell A's top bar plus shell C's contextual links, a holdings rail
-// that stays on every view, and keyboard shortcuts (⌘J jump, ⌘/ Portfolios, ⌘, ⌘. views, L, ?).
+// that stays on every view, and keyboard shortcuts (⌘J jump, ⌘/ Portfolios, ⌘. views, L, ?).
 
 import { useEffect, useState } from 'react'
 
@@ -43,10 +43,10 @@ function ShellBBody({ ctx }: { ctx: ShellContext }) {
         if (next) ctx.go({ p: next.id })
         return
       }
-      if (event.code === 'Comma' || event.code === 'Period') {
+      if (event.code === 'Period') {
         event.preventDefault()
         const index = VIEWS.findIndex((v) => v.key === ctx.view)
-        const next = cycle(VIEWS, index, event.code === 'Period' ? 1 : -1)
+        const next = cycle(VIEWS, index, 1)
         if (next) ctx.go({ view: next.key })
       }
     }
