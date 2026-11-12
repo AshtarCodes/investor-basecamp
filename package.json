@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "vite dev --port 3000",
     "prototype:portfolio": "vite dev --port 3000 --open /prototype/portfolio",
+    "prototype:scenario": "vite dev --port 3000 --open /prototype/scenario",
     "build": "vite build",
     "preview": "vite preview",
     "prepare": "lefthook install",
