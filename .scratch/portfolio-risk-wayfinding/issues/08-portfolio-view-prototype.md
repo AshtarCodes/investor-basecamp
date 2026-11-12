@@ -74,3 +74,53 @@ An Account shows when it last synced, and Sync. When the Schwab token has lapsed
 
 Crossing the account percent opens a Simulated Portfolio and the Compare view in v1. The guided loop is v2. Nothing on this page places an order. The controls are the ones in `docs/adr/0005-scenario-controls-are-webmcp-tools.md`.
 
+
+## Switching Portfolios and moving between views
+
+Settled 2026-11-11, after the Inspector. Question: how do you switch between Accounts and Simulated Portfolios, and reach the Scenario and Compare views? Three shells around the Inspector were built on `/prototype/shell` (`?variant=A|B|C&p=<portfolio>&view=portfolio|scenario|compare`). The winner is B, a top bar plus contextual links and a rail that stays on every view.
+
+![Shell B: the Portfolio dropdown open over the Inspector](08-shell-top-bar-links.png)
+
+**Top bar**
+
+- **Portfolio dropdown:** two groups, Accounts and Simulated Portfolios. Each row shows Net Liquidation Value and worst Shock P/L, with a red dot when the Portfolio breaches its Loss Threshold and an amber dot when its Schwab token has expired. An Account's row says when it last synced; a Simulated Portfolio's says which Portfolio it was copied from. The dropdown ends with "Copy to a Simulated Portfolio".
+- **View tabs:** Portfolio, Scenario, Compare. They follow the Portfolio, so switching Portfolio keeps you on the same view.
+
+**Holdings rail on every view**
+
+The Inspector's left rail (Net Liquidation Value, Cash, Margin Cushion, Underlyings, Legend) is hoisted out of the Portfolio view and shows on all three tabs. The selected Underlying carries across them, and the selection resets when you switch Portfolio. It still collapses to symbols below a wide window; the Legend and a keyboard icon stack at the bottom of the collapsed rail.
+
+**Contextual links**
+
+- The worst-Shock line links to the Scenario view.
+- A breach shows "Start risk-reduction pass": it copies the Portfolio into a new Simulated Portfolio and opens the Compare view against its source.
+- A Simulated Portfolio shows "Compare with {its source}". The Compare view's second Portfolio defaults to the source, or for an Account to a Simulated Portfolio copied from it, and can be changed.
+
+**Keyboard**
+
+| Keys | Action |
+| --- | --- |
+| `⌘J` | Jump palette: a Portfolio, a view, or a comparison. No button. |
+| `⌘/`, `⇧⌘/` | Next and previous Portfolio, Accounts first and then Simulated Portfolios |
+| `⌘.`, `⌘,` | Next and previous view, wrapping |
+| `⌘K` | Add Position, in a Simulated Portfolio (already decided above) |
+| `L` | Legend |
+| `?` | The shortcuts list, from a keyboard icon beside the Legend |
+
+`L` and `?` are off while an input has focus; the `⌘` chords work anywhere. `Ctrl` works in place of `⌘`.
+
+**What lost**
+
+- **A, top bar only:** nothing carried context between views, so a breach had no way into the guided flow except the Inspector's own button.
+- **A sidebar listing every Portfolio** (tried, then dropped before the final set): it sat beside the Inspector's own rail, two rails wide, and left the detail pane narrow.
+- **C, no chrome** (the rail title as the switcher, `⌘J` and in-content links only): the Scenario and Compare views needed their own thin header just to switch and go back, and the switcher disappeared when the rail collapsed.
+
+**Open**
+
+- `⌘,` is "Settings" in Chrome and Safari on macOS. Untested in a real browser; if the browser keeps it, pick another pair.
+- A Schwab token covers every Account at once, so the real app shows one Reconnect, not one per Account as the prototype does.
+- The Scenario and Compare views here are stubs. The real prototypes are in [09](09-scenario-and-compare-views-prototype.md).
+- A new Simulated Portfolio from a screenshot ([10](10-screenshot-extraction-prototype.md)) needs an entry point in the dropdown. Not prototyped.
+- A combined view across Accounts stays out of v1.
+
+The prototype is on branch `prototype/portfolio-shell`, out of `main`.

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { BookOpen, PanelLeft } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { BookOpen, Keyboard, PanelLeft } from 'lucide-react'
 
 import { Badge } from '#/components/ui/badge.tsx'
 import { Button } from '#/components/ui/button.tsx'
@@ -31,18 +31,27 @@ import {
 
 export const variantCName = 'Inspector'
 
-export function VariantC({ portfolio, actions }: VariantProps) {
+// Shell hooks (prototype only): lets /prototype/shell put navigation inside the Inspector.
+export type InspectorSlots = {
+  railTitle?: ReactNode
+  headerActions?: ReactNode
+  onWorstShock?: () => void
+  /** The shell renders the holdings rail itself and owns which Underlying is selected. */
+  externalRail?: { selected: string }
+}
+
+export function VariantC({
+  portfolio,
+  actions,
+  slots,
+}: VariantProps & { slots?: InspectorSlots }) {
   const nlv = netLiquidationValue(portfolio)
-  const [selected, setSelected] = useState(portfolio.groups[0]?.symbol ?? 'IREN')
+  const [localSelected, setSelected] = useState(portfolio.groups[0]?.symbol ?? 'IREN')
+  const selected = slots?.externalRail?.selected ?? localSelected
   const [palette, setPalette] = useState(false)
   const [showGreeks, setShowGreeks] = useState(false)
   const [showShock, setShowShock] = useState(false)
-  const [legendOpen, setLegendOpen] = useState(false)
-  const [railOpen, setRailOpen] = useState(false)
-  const callLevel =
-    portfolio.cash < 0 && portfolio.marginCushion != null
-      ? nlv * (1 - portfolio.marginCushion / 100)
-      : undefined
+  const callLevel = marginCallLevel(portfolio, nlv)
   const shockedNlv = nlv + portfolio.worstScenario.pnl
   const shockMarginCall = callLevel != null && shockedNlv <= callLevel
   const group =
@@ -67,85 +76,30 @@ export function VariantC({ portfolio, actions }: VariantProps) {
 
   return (
     <div className="flex h-full min-h-0 overflow-x-auto bg-background">
-      <aside className="flex h-full min-h-0 w-14 shrink-0 flex-col items-center gap-1 border-r py-2 lg:hidden">
-        <Button
-          size="icon-sm"
-          variant="outline"
-          aria-label="Open holdings"
-          onClick={() => setRailOpen(true)}
-        >
-          <PanelLeft />
-        </Button>
-        {portfolio.groups.map((item) => {
-          const itemBreach = isBreach(item.worstShockPnl, item.threshold, nlv)
-          return (
-            <button
-              key={item.symbol}
-              type="button"
-              aria-label={item.symbol}
-              onClick={() => setSelected(item.symbol)}
-              className={`relative w-12 rounded-md px-1 py-2 text-xs font-semibold ${
-                item.symbol === selected ? 'bg-muted' : 'hover:bg-muted/50'
-              }`}
-            >
-              {item.symbol}
-              <span
-                className={`absolute top-1 right-1 size-1.5 rounded-full ${itemBreach ? 'bg-red-500' : 'bg-transparent'}`}
-              />
-            </button>
-          )
-        })}
-        <LegendButton
-          compact
-          className="mt-auto w-full px-1"
-          open={legendOpen && !railOpen}
-          popupClassName="bottom-16 left-full ml-2 max-h-[70vh] w-72 overflow-auto"
-          onToggle={() => setLegendOpen((open) => !open)}
-        />
-      </aside>
-      <aside className="hidden h-full min-h-0 w-72 shrink-0 flex-col border-r lg:flex">
-        <AccountRail
+      {slots?.externalRail ? null : (
+        <InspectorRail
           portfolio={portfolio}
           actions={actions}
-          nlv={nlv}
-          callLevel={callLevel}
+          slots={slots}
           selected={selected}
           onSelect={setSelected}
-          legendOpen={legendOpen}
-          onToggleLegend={() => setLegendOpen((open) => !open)}
         />
-      </aside>
-      {railOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            type="button"
-            className="absolute inset-0 bg-black/40"
-            aria-label="Close holdings"
-            onClick={() => setRailOpen(false)}
-          />
-          <aside className="absolute inset-y-0 left-0 flex w-72 animate-in flex-col bg-background shadow-xl slide-in-from-left">
-            <AccountRail
-              portfolio={portfolio}
-              actions={actions}
-              nlv={nlv}
-              callLevel={callLevel}
-              selected={selected}
-              legendOpen={legendOpen}
-              onToggleLegend={() => setLegendOpen((open) => !open)}
-              onSelect={(symbol) => {
-                setSelected(symbol)
-                setRailOpen(false)
-              }}
-            />
-          </aside>
-        </div>
-      ) : null}
+      )}
 
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3">
           <div>
             <p className="text-xs text-muted-foreground">
               Worst Shock · {portfolio.worstScenario.shock}
+              {slots?.onWorstShock ? (
+                <button
+                  type="button"
+                  className="ml-2 underline hover:text-foreground"
+                  onClick={slots.onWorstShock}
+                >
+                  open in Scenario view →
+                </button>
+              ) : null}
             </p>
             <p className={`text-xl font-semibold whitespace-nowrap ${pnlClass(portfolio.worstScenario.pnl)}`}>
               {signedUsd(portfolio.worstScenario.pnl)}
@@ -166,6 +120,7 @@ export function VariantC({ portfolio, actions }: VariantProps) {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {slots?.headerActions}
             {portfolio.kind === 'account' ? (
               <>
                 <span className="text-xs text-muted-foreground">
@@ -227,7 +182,183 @@ export function VariantC({ portfolio, actions }: VariantProps) {
   )
 }
 
+function marginCallLevel(portfolio: VariantProps['portfolio'], nlv: number) {
+  return portfolio.cash < 0 && portfolio.marginCushion != null
+    ? nlv * (1 - portfolio.marginCushion / 100)
+    : undefined
+}
+
+function isTyping(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable)
+  )
+}
+
+/** The holdings rail: wide, collapsed to symbols, and the slide-out. Exported so a shell can keep it on every view. */
+export function InspectorRail({
+  portfolio,
+  actions,
+  selected,
+  onSelect,
+  slots,
+  shortcuts,
+}: VariantProps & {
+  selected: string
+  onSelect: (symbol: string) => void
+  slots?: InspectorSlots
+  /** When given: a keyboard icon beside the Legend, plus the plain L and ? keys. */
+  shortcuts?: ReactNode
+}) {
+  const nlv = netLiquidationValue(portfolio)
+  const callLevel = marginCallLevel(portfolio, nlv)
+  const [legendOpen, setLegendOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [railOpen, setRailOpen] = useState(false)
+  const hasShortcuts = shortcuts != null
+
+  const toggleLegend = () => {
+    setShortcutsOpen(false)
+    setLegendOpen((open) => !open)
+  }
+  const toggleShortcuts = () => {
+    setLegendOpen(false)
+    setShortcutsOpen((open) => !open)
+  }
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (!hasShortcuts) return
+      if (event.key === 'Escape') {
+        setLegendOpen(false)
+        setShortcutsOpen(false)
+        return
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return
+      if (event.key === '?') {
+        setLegendOpen(false)
+        setShortcutsOpen((open) => !open)
+      } else if (event.key === 'l' || event.key === 'L') {
+        setShortcutsOpen(false)
+        setLegendOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [hasShortcuts])
+
+  return (
+    <>
+      <aside className="flex h-full min-h-0 w-14 shrink-0 flex-col items-center gap-1 border-r py-2 lg:hidden">
+        <Button
+          size="icon-sm"
+          variant="outline"
+          aria-label="Open holdings"
+          onClick={() => setRailOpen(true)}
+        >
+          <PanelLeft />
+        </Button>
+        {portfolio.groups.map((item) => {
+          const itemBreach = isBreach(item.worstShockPnl, item.threshold, nlv)
+          return (
+            <button
+              key={item.symbol}
+              type="button"
+              aria-label={item.symbol}
+              onClick={() => onSelect(item.symbol)}
+              className={`relative w-12 rounded-md px-1 py-2 text-xs font-semibold ${
+                item.symbol === selected ? 'bg-muted' : 'hover:bg-muted/50'
+              }`}
+            >
+              {item.symbol}
+              <span
+                className={`absolute top-1 right-1 size-1.5 rounded-full ${itemBreach ? 'bg-red-500' : 'bg-transparent'}`}
+              />
+            </button>
+          )
+        })}
+        <div className="mt-auto flex w-full flex-col items-center gap-1 px-1">
+          {hasShortcuts ? (
+            <div className="relative">
+              {shortcutsOpen && !railOpen ? (
+                <div className="absolute bottom-0 left-full z-30 ml-3 w-72 rounded-xl border bg-background p-4 shadow-lg">
+                  {shortcuts}
+                </div>
+              ) : null}
+              <Button
+                size="icon-sm"
+                variant="outline"
+                aria-label="Keyboard shortcuts"
+                aria-expanded={shortcutsOpen}
+                onClick={toggleShortcuts}
+              >
+                <Keyboard />
+              </Button>
+            </div>
+          ) : null}
+          <LegendButton
+            compact
+            className="w-full"
+            open={legendOpen && !railOpen}
+            popupClassName="bottom-0 left-full ml-3 max-h-[70vh] w-72 overflow-auto"
+            onToggle={toggleLegend}
+          />
+        </div>
+      </aside>
+      <aside className="hidden h-full min-h-0 w-72 shrink-0 flex-col border-r lg:flex">
+        <AccountRail
+          slots={slots}
+          portfolio={portfolio}
+          actions={actions}
+          nlv={nlv}
+          callLevel={callLevel}
+          selected={selected}
+          onSelect={onSelect}
+          legendOpen={legendOpen}
+          onToggleLegend={toggleLegend}
+          shortcuts={shortcuts}
+          shortcutsOpen={shortcutsOpen}
+          onToggleShortcuts={toggleShortcuts}
+        />
+      </aside>
+      {railOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/40"
+            aria-label="Close holdings"
+            onClick={() => setRailOpen(false)}
+          />
+          <aside className="absolute inset-y-0 left-0 flex w-72 animate-in flex-col bg-background shadow-xl slide-in-from-left">
+            <AccountRail
+              slots={slots}
+              portfolio={portfolio}
+              actions={actions}
+              nlv={nlv}
+              callLevel={callLevel}
+              selected={selected}
+              legendOpen={legendOpen}
+              onToggleLegend={toggleLegend}
+              shortcuts={shortcuts}
+              shortcutsOpen={shortcutsOpen}
+              onToggleShortcuts={toggleShortcuts}
+              onSelect={(symbol) => {
+                onSelect(symbol)
+                setRailOpen(false)
+              }}
+            />
+          </aside>
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 function AccountRail({
+  slots,
   portfolio,
   actions,
   nlv,
@@ -236,7 +367,14 @@ function AccountRail({
   onSelect,
   legendOpen,
   onToggleLegend,
+  shortcuts,
+  shortcutsOpen = false,
+  onToggleShortcuts,
 }: VariantProps & {
+  shortcuts?: ReactNode
+  shortcutsOpen?: boolean
+  onToggleShortcuts?: () => void
+  slots?: InspectorSlots
   nlv: number
   callLevel: number | undefined
   selected: string
@@ -247,10 +385,14 @@ function AccountRail({
   return (
     <>
       <div className="p-4">
-        <p className="text-xs text-muted-foreground">
-          {portfolio.kind === 'account' ? 'Account' : 'Simulated Portfolio'}
-        </p>
-        <h1 className="text-lg font-semibold">{portfolio.name}</h1>
+        {slots?.railTitle ?? (
+          <>
+            <p className="text-xs text-muted-foreground">
+              {portfolio.kind === 'account' ? 'Account' : 'Simulated Portfolio'}
+            </p>
+            <h1 className="text-lg font-semibold">{portfolio.name}</h1>
+          </>
+        )}
         <dl className="mt-3 space-y-3">
           <div>
             <dd className="text-2xl tabular-nums">{usd(nlv)}</dd>
@@ -324,13 +466,29 @@ function AccountRail({
           </div>
         ))}
       </nav>
-      <div className="border-t p-3">
+      <div className="relative flex items-center gap-2 border-t p-3">
+        {shortcuts != null && shortcutsOpen ? (
+          <div className="absolute bottom-full left-3 z-30 mb-2 w-64 rounded-xl border bg-background p-4 shadow-lg">
+            {shortcuts}
+          </div>
+        ) : null}
         <LegendButton
-          className="w-full"
+          className="min-w-0 flex-1"
           open={legendOpen}
-          popupClassName="bottom-full left-0 mb-2 w-full"
+          popupClassName="bottom-full left-0 mb-2 w-64"
           onToggle={onToggleLegend}
         />
+        {shortcuts != null ? (
+          <Button
+            size="icon-sm"
+            variant="outline"
+            aria-label="Keyboard shortcuts"
+            aria-expanded={shortcutsOpen}
+            onClick={onToggleShortcuts}
+          >
+            <Keyboard />
+          </Button>
+        ) : null}
       </div>
     </>
   )
