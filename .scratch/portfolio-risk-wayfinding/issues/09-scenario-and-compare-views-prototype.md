@@ -1,7 +1,7 @@
 # What should the Scenario and Compare views look like?
 
 Type: prototype
-Status: claimed
+Status: resolved
 Blocked by: 07, 13
 
 ## Question
@@ -44,3 +44,28 @@ Reaction: **Grid + curves** is the Scenario view (A and B merged as tabs on one 
 - **Compare as a difference grid:** Account, Simulated Portfolio, and difference grids stacked. ![Difference grid](09-compare-difference-grid.png)
 - **Compare as overlaid curves:** the Simulated Portfolio's curves dashed over the Account's, a Δ column in the contributions. ![Overlaid curves](09-compare-overlaid-curves.png)
 - **Compare as a Δ table:** the Account grid, then every Shock with Account, Simulated, and Δ, sorted by biggest improvement or worst in the Account, headed by "breaches cleared" and "still breach" counts. ![Δ table](09-compare-delta-table.png)
+
+## Answer
+
+Settled 2026-12-04, after two rounds on the prototype inside the Portfolio shell.
+
+**Scenario view: Grid + curves.** One page under the Scenario tab:
+
+- The builder strip on top: removable chips for SPY moves and IV Shifts, a points/percent toggle, a days-forward stepper, and the beta overrides.
+- The worst Shock against the percent-of-NLV Loss Threshold, with an "over threshold" or "within threshold" marker.
+- Two tabs over the same selected Shock:
+  - **Grid:** the IV Shift by SPY move grid, shaded by loss against the threshold, breaching cells outlined. Clicking a cell selects that Shock.
+  - **Risk curves:** P/L against SPY move, one line per IV Shift, the Loss Threshold dashed and the breach zone shaded. Clicking a column selects that Shock; a legend entry selects that IV Shift, and its eye hides the line.
+- The contributions panel for the selected Shock: by Underlying, expandable to Positions, with the clamped and expired-in-horizon flags.
+
+**Beta overrides live in the builder,** one input per Underlying (not SPY or SPX, which are 1.0), amber when overridden, with a reset to the regression. Kept in v1 deliberately: it is the only lever for bitcoin-driven and idiosyncratic risk on the miners, since SPY is the only benchmark ([07](07-how-should-shocks-behave.md)), and for a regression beta measured in a calmer market or on a rerated company.
+
+**Compare: the difference grid.** Three grids stacked, the first Portfolio, the second, and the difference (second minus first), all clicking through to the same contributions panel, which shows each side and the Δ. The Risk curves tab in Compare keeps the overlaid dashed curves.
+
+**What lost**
+
+- **Ranked Shocks (C)** as the Scenario view. The ranked list is still the shape a tool returns to an agent ([ADR 0005](../../../docs/adr/0005-scenario-controls-are-webmcp-tools.md)); it just isn't the page.
+- **Beta beside the contributions:** closer to the numbers it changes, but it hid a Scenario-wide setting inside one selected Shock.
+- **Compare as overlaid curves only**, and **as a Δ table** (every Shock with both sides and Δ, with breaches-cleared and still-breach counts). The Δ table's default sort by dollar improvement put calm Shocks first rather than breaches.
+
+**Prototype:** `/prototype/shell` on branch `prototype/portfolio-flow` (commit `e95c8ce`), out of `main`. The losing beta placement and Compare styles are still reachable there with `?beta=contributions` and `?cmp=curves|delta`. The engine behind it is a toy Black-Scholes, not the pricing engine.
