@@ -13,6 +13,14 @@ export function VariantMain(props: VariantProps) {
   const [tab, setTab] = useState<MainTab>('grid')
   const [selected, setSelected] = useState({ spy: props.primary.worst.spy, iv: props.primary.worst.iv })
   const [open, setOpen] = useState<string | null>('IREN')
+  const comparing = props.secondary !== undefined
+  // PROTOTYPE: picking a Compare style opens the tab that shows it.
+  const styleKey = `${comparing}/${props.compareStyle}`
+  const [seenStyle, setSeenStyle] = useState(styleKey)
+  if (seenStyle !== styleKey) {
+    setSeenStyle(styleKey)
+    if (comparing) setTab(props.compareStyle === 'curves' ? 'curves' : 'grid')
+  }
 
   return (
     <div className="flex h-full flex-col overflow-auto bg-zinc-50 pb-20">

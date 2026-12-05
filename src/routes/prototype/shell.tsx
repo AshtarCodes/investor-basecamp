@@ -28,9 +28,10 @@ import {
   compute,
   DEFAULT_SCENARIO,
   LOSS_THRESHOLD_PERCENT,
+  type BetaAt,
+  type CompareStyle,
   type Scenario,
 } from '#/components/prototype/scenario/model.ts'
-import { VariantC as ScenarioRanked } from '#/components/prototype/scenario/variant-c-ranked.tsx'
 import { VariantMain as ScenarioGrid } from '#/components/prototype/scenario/variant-main.tsx'
 import { bookFor, syncEntry } from '#/components/prototype/shell/scenario-bridge.ts'
 import { CompareBar } from '#/components/prototype/shell/parts.tsx'
@@ -48,16 +49,17 @@ const fresh = (current: PortfolioView): PortfolioView => ({
 export const Route = createFileRoute('/prototype/shell')({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { p: string; view: ViewKey; sv: 'grid' | 'ranked' } => ({
+  ): { p: string; view: ViewKey; beta: BetaAt; cmp: CompareStyle } => ({
     p: typeof search.p === 'string' ? search.p : 'ira',
     view: search.view === 'scenario' || search.view === 'compare' ? search.view : 'portfolio',
-    sv: search.sv === 'ranked' ? 'ranked' : 'grid',
+    beta: search.beta === 'contributions' ? 'contributions' : 'builder',
+    cmp: search.cmp === 'curves' || search.cmp === 'delta' ? search.cmp : 'grids',
   }),
   component: ShellPrototypeRoute,
 })
 
 function ShellPrototypeRoute() {
-  const { p, view, sv } = Route.useSearch()
+  const { p, view, beta, cmp } = Route.useSearch()
   const navigate = Route.useNavigate()
   const [rawEntries, setEntries] = useState<Entry[]>(initialEntries)
   const [scenario, setScenario] = useState<Scenario>(DEFAULT_SCENARIO)
@@ -152,12 +154,14 @@ function ShellPrototypeRoute() {
           secondary: view === 'compare' ? secondaryResult : undefined,
           thresholdPercent,
           setThresholdPercent,
+          betaAt: beta,
+          compareStyle: cmp,
         }
         return (
           <div className="flex h-full min-h-0 flex-col">
             {view === 'compare' ? <CompareBar ctx={ctx} /> : null}
             <div className="min-h-0 flex-1">
-              {sv === 'ranked' ? <ScenarioRanked {...props} /> : <ScenarioGrid {...props} />}
+              <ScenarioGrid {...props} />
             </div>
           </div>
         )
@@ -180,14 +184,26 @@ function ShellPrototypeRoute() {
         <span>
           p={active.id} view={view}
         </span>
-        {(['grid', 'ranked'] as const).map((key) => (
+        <span className="ml-2 font-semibold">Beta in:</span>
+        {(['builder', 'contributions'] as const).map((key) => (
           <Button
             key={key}
             size="xs"
-            variant={sv === key ? 'default' : 'outline'}
-            onClick={() => void navigate({ search: (prev) => ({ ...prev, sv: key }) })}
+            variant={beta === key ? 'default' : 'outline'}
+            onClick={() => void navigate({ search: (prev) => ({ ...prev, beta: key }) })}
           >
-            Scenario: {key === 'grid' ? 'Grid + curves' : 'Ranked'}
+            {key === 'builder' ? 'builder' : 'contributions'}
+          </Button>
+        ))}
+        <span className="ml-2 font-semibold">Compare as:</span>
+        {(['grids', 'curves', 'delta'] as const).map((key) => (
+          <Button
+            key={key}
+            size="xs"
+            variant={cmp === key ? 'default' : 'outline'}
+            onClick={() => void navigate({ search: (prev) => ({ ...prev, cmp: key, view: 'compare' }) })}
+          >
+            {key === 'grids' ? 'difference grid' : key === 'curves' ? 'overlaid curves' : 'Δ table'}
           </Button>
         ))}
         <Button

@@ -34,3 +34,13 @@ Screenshots: ![A](09-variant-a-grid.png) ![A, Compare](09-variant-a-compare.png)
 The prototype is uncommitted in the working tree: `src/routes/prototype/scenario.tsx` and `src/components/prototype/scenario/`. It goes on a throwaway branch when a variant (or mix) wins.
 
 Things worth reacting to: whether the curves (B) or the grid (A) is how you want to see risk; whether the ranked list (C) is the better place to decide what to cut, since it is the shape the agent reads (ADR 0005); where beta overrides should live; and whether Compare wants the difference grid, the overlaid curves, or the Δ column.
+
+**2026-12-04, second round (reaction so far, not the answer yet):**
+
+Reaction: **Grid + curves** is the Scenario view (A and B merged as tabs on one page; Ranked is dropped). The shell around it looks right. Still open: where beta overrides live, and how Compare shows the difference. Both are now switches in the yellow strip of `/prototype/shell` on `prototype/portfolio-flow` (`?beta=builder|contributions&cmp=grids|curves|delta`):
+
+- **Beta in the builder:** one input per Underlying in the Scenario builder, amber when overridden, ↺ to reset to the 1-year regression. ![Beta in the builder](09-beta-in-builder.png)
+- **Beta in the contributions:** the builder only lists active overrides; each Underlying's row in the contributions (grid side panel and curves table) carries the input, next to the P/L it changes. ![Beta in the contributions](09-beta-in-contributions.png)
+- **Compare as a difference grid:** Account, Simulated Portfolio, and difference grids stacked. ![Difference grid](09-compare-difference-grid.png)
+- **Compare as overlaid curves:** the Simulated Portfolio's curves dashed over the Account's, a Δ column in the contributions. ![Overlaid curves](09-compare-overlaid-curves.png)
+- **Compare as a Δ table:** the Account grid, then every Shock with Account, Simulated, and Δ, sorted by biggest improvement or worst in the Account, headed by "breaches cleared" and "still breach" counts. ![Δ table](09-compare-delta-table.png)

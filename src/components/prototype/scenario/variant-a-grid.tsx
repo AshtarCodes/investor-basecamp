@@ -13,6 +13,7 @@ import {
   thresholdDollars,
   UNDERLYINGS,
   type Result,
+  type Scenario,
   type Shock,
   type VariantProps,
 } from './model.ts'
@@ -101,6 +102,117 @@ function Grid({
   )
 }
 
+const INDEXES = new Set(['SPY', 'SPX'])
+
+export function BetaInput({ symbol, scenario, setScenario }: { symbol: string; scenario: Scenario; setScenario: (s: Scenario) => void }) {
+  if (INDEXES.has(symbol)) return <span className="inline-block w-24" />
+  const regression = UNDERLYINGS.find((u) => u.symbol === symbol)?.beta ?? 1
+  const overridden = scenario.betaOverrides[symbol] !== undefined
+  const set = (value: number | undefined) => {
+    const next = { ...scenario.betaOverrides }
+    if (value === undefined || value === regression) delete next[symbol]
+    else next[symbol] = value
+    setScenario({ ...scenario, betaOverrides: next })
+  }
+  return (
+    <span className="flex w-24 items-center gap-0.5" title={`1-year regression against SPY: ${regression}`}>
+      <span className="text-muted-foreground">β</span>
+      <input
+        type="number"
+        step={0.1}
+        value={betaFor(symbol, scenario)}
+        onChange={(e) => set(Number(e.target.value))}
+        className={`w-14 rounded border px-1 py-0.5 tabular-nums ${overridden ? 'border-amber-500 bg-amber-50' : ''}`}
+      />
+      {overridden && (
+        <button type="button" title={`Reset to ${regression}`} onClick={() => set(undefined)} className="text-muted-foreground hover:text-foreground">
+          ↺
+        </button>
+      )}
+    </span>
+  )
+}
+
+function DeltaTable({
+  props,
+  selected,
+  onSelect,
+}: {
+  props: VariantProps
+  selected: { spy: number; iv: number }
+  onSelect: (s: { spy: number; iv: number }) => void
+}) {
+  const { primary, secondary, scenario, thresholdPercent } = props
+  const [sort, setSort] = useState<'improvement' | 'worst'>('improvement')
+  const [all, setAll] = useState(false)
+  if (!secondary) return null
+  const rows = primary.shocks
+    .map((a) => {
+      const b = secondary.shockAt(a.spy, a.iv)
+      return { a, b, delta: (b?.total ?? 0) - a.total }
+    })
+    .toSorted((x, y) => (sort === 'improvement' ? y.delta - x.delta : x.a.total - y.a.total))
+  const shown = all ? rows : rows.slice(0, 12)
+  const fixed = rows.filter((r) => breaches(r.a, primary.nlv, thresholdPercent) && r.b && !breaches(r.b, secondary.nlv, thresholdPercent)).length
+  const still = rows.filter((r) => r.b && breaches(r.b, secondary.nlv, thresholdPercent)).length
+  return (
+    <div className="min-w-0 text-xs">
+      <div className="mb-1 flex flex-wrap items-baseline gap-3">
+        <span className="font-semibold">
+          {primary.book.name} → {secondary.book.name}
+        </span>
+        <span className="text-emerald-700">{fixed} breaches cleared</span>
+        <span className={still ? 'text-red-700' : 'text-muted-foreground'}>{still} still breach</span>
+        <span className="ml-auto flex overflow-hidden rounded-md border">
+          {(['improvement', 'worst'] as const).map((key) => (
+            <button key={key} type="button" onClick={() => setSort(key)} className={`px-2 py-0.5 ${sort === key ? 'bg-zinc-900 text-white' : ''}`}>
+              {key === 'improvement' ? 'Biggest improvement' : `Worst in ${primary.book.name}`}
+            </button>
+          ))}
+        </span>
+      </div>
+      <table className="w-full tabular-nums">
+        <thead className="text-muted-foreground">
+          <tr className="border-b">
+            <th className="py-1 text-left font-normal">Shock</th>
+            <th className="text-right font-normal">{primary.book.name}</th>
+            <th className="text-right font-normal">{secondary.book.name}</th>
+            <th className="text-right font-normal">Δ</th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map(({ a, b, delta }) => {
+            const isSel = selected.spy === a.spy && selected.iv === a.iv
+            const aBreach = breaches(a, primary.nlv, thresholdPercent)
+            const bBreach = b ? breaches(b, secondary.nlv, thresholdPercent) : false
+            return (
+              <tr key={`${a.spy}/${a.iv}`} onClick={() => onSelect({ spy: a.spy, iv: a.iv })} className={`cursor-pointer border-b hover:bg-muted/50 ${isSel ? 'bg-zinc-100' : ''}`}>
+                <td className="py-1">
+                  SPY {fmtMove(a.spy)} · IV {fmtIv(a.iv, scenario.ivMode)}
+                </td>
+                <td className={`text-right ${pnlText(a.total)} ${aBreach ? 'font-bold' : ''}`}>
+                  {fmtUsd(a.total)}
+                  {aBreach && <span className="ml-1 rounded bg-red-700 px-1 text-[10px] text-white">over</span>}
+                </td>
+                <td className={`text-right ${pnlText(b?.total ?? 0)} ${bBreach ? 'font-bold' : ''}`}>
+                  {fmtUsd(b?.total ?? 0)}
+                  {bBreach && <span className="ml-1 rounded bg-red-700 px-1 text-[10px] text-white">over</span>}
+                </td>
+                <td className={`text-right font-medium ${pnlText(delta)}`}>{fmtUsd(delta)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {rows.length > 12 && (
+        <button type="button" onClick={() => setAll(!all)} className="mt-1 text-muted-foreground underline">
+          {all ? 'Show top 12' : `Show all ${rows.length}`}
+        </button>
+      )}
+    </div>
+  )
+}
+
 function Chips({ values, format, onChange }: { values: number[]; format: (n: number) => string; onChange: (v: number[]) => void }) {
   const [draft, setDraft] = useState('')
   return (
@@ -171,25 +283,27 @@ export function ScenarioBuilderAndWorst(props: VariantProps) {
             {scenario.daysForward > 0 && <span className="text-muted-foreground">options expiring inside the horizon settle at intrinsic</span>}
           </div>
           <span className="text-muted-foreground">Beta overrides</span>
-          <div className="flex flex-wrap items-center gap-2">
-            {UNDERLYINGS.filter((u) => u.symbol !== 'SPY' && u.symbol !== 'SPX').map((u) => (
-              <label key={u.symbol} className="flex items-center gap-1">
-                {u.symbol}
-                <input
-                  type="number"
-                  step={0.1}
-                  value={betaFor(u.symbol, scenario)}
-                  onChange={(e) => {
-                    const next = { ...scenario.betaOverrides }
-                    if (Number(e.target.value) === u.beta) delete next[u.symbol]
-                    else next[u.symbol] = Number(e.target.value)
-                    setScenario({ ...scenario, betaOverrides: next })
-                  }}
-                  className={`w-16 rounded border px-1 py-0.5 ${scenario.betaOverrides[u.symbol] !== undefined ? 'border-amber-500 bg-amber-50' : ''}`}
-                />
-              </label>
-            ))}
-          </div>
+          {props.betaAt === 'contributions' ? (
+            <span className="text-muted-foreground">
+              {Object.keys(scenario.betaOverrides).length
+                ? Object.entries(scenario.betaOverrides).map(([sym, b]) => (
+                    <span key={sym} className="mr-2 rounded border border-amber-500 bg-amber-50 px-1 text-foreground">
+                      {sym} β {b}
+                    </span>
+                  ))
+                : 'none'}{' '}
+              · edit beside each Underlying in the contributions
+            </span>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              {UNDERLYINGS.filter((u) => !INDEXES.has(u.symbol)).map((u) => (
+                <label key={u.symbol} className="flex items-center gap-1">
+                  {u.symbol}
+                  <BetaInput symbol={u.symbol} scenario={scenario} setScenario={setScenario} />
+                </label>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -240,7 +354,8 @@ export function GridContributionsView({
       <div className="flex min-h-0 flex-1 flex-wrap gap-4 p-3">
         <div className="flex min-w-0 flex-col gap-4">
           <Grid result={primary} props={props} selected={selected} onSelect={onSelect} title={primary.book.name} />
-          {secondary && (
+          {secondary && props.compareStyle === 'delta' && <DeltaTable props={props} selected={selected} onSelect={onSelect} />}
+          {secondary && props.compareStyle !== 'delta' && (
             <>
               <Grid result={secondary} props={props} selected={selected} onSelect={onSelect} title={secondary.book.name} />
               <Grid result={primary} other={secondary} diff props={props} selected={selected} onSelect={onSelect} title={`Difference (${secondary.book.name} − ${primary.book.name})`} />
@@ -269,7 +384,8 @@ export function GridContributionsView({
                   const scale = Math.max(...Object.values(sel.byUnderlying).map(Math.abs), 1)
                   return (
                     <div key={sym} className="mb-1">
-                      <button type="button" onClick={() => setOpen(open === sym ? null : sym)} className="flex w-full items-center gap-2 text-left">
+                      <div className="flex items-center gap-2">
+                      <button type="button" onClick={() => setOpen(open === sym ? null : sym)} className="flex flex-1 items-center gap-2 text-left">
                         <span className="w-10 font-medium">{sym}</span>
                         <span className="relative h-3 flex-1 rounded bg-muted">
                           <span
@@ -282,6 +398,8 @@ export function GridContributionsView({
                           {w !== undefined && Math.abs(w - v) > 0.5 ? ` → ${fmtUsd(w)}` : ''}
                         </span>
                       </button>
+                      {props.betaAt === 'contributions' && <BetaInput symbol={sym} scenario={scenario} setScenario={props.setScenario} />}
+                      </div>
                       {open === sym && (
                         <ul className="mt-1 ml-12 space-y-0.5 text-muted-foreground">
                           {legsOf(sym).map((leg) => {

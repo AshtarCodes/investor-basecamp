@@ -14,6 +14,7 @@ import {
   type Scenario,
   type VariantProps,
 } from './model.ts'
+import { BetaInput } from './variant-a-grid.tsx'
 
 const COLORS = ['#7c3aed', '#2563eb', '#0f172a', '#d97706', '#ea580c', '#dc2626']
 
@@ -186,7 +187,9 @@ export function CurvesContributionsView({
                     return (
                       <tr key={sym}>
                         <td className="py-0.5 font-medium">{sym}</td>
-                        <td className="text-muted-foreground">β {betaFor(sym, scenario)}</td>
+                        <td className="text-muted-foreground">
+                          {props.betaAt === 'contributions' ? <BetaInput symbol={sym} scenario={scenario} setScenario={props.setScenario} /> : `β ${betaFor(sym, scenario)}`}
+                        </td>
                         <td className={`text-right ${pnlText(v)}`}>{fmtUsd(v)}</td>
                         {w !== undefined && <td className={`text-right ${pnlText(w - v)}`}>Δ {fmtUsd(w - v)}</td>}
                       </tr>

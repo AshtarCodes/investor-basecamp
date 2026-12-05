@@ -220,4 +220,10 @@ export type VariantProps = {
   secondary?: Result // present in Compare
   thresholdPercent: number
   setThresholdPercent: (n: number) => void
+  betaAt?: BetaAt
+  compareStyle?: CompareStyle
 }
+
+// PROTOTYPE switches: where the beta override lives, and how Compare shows the difference.
+export type BetaAt = 'builder' | 'contributions'
+export type CompareStyle = 'grids' | 'curves' | 'delta'
