@@ -2,10 +2,10 @@
 // variants show believable numbers. Not the pricing engine: no dividends, flat 4% rate, and
 // the base value is the model's own, so a zero Shock is exactly zero.
 
-export type PortfolioKind = 'account' | 'simulated'
+type PortfolioKind = 'account' | 'simulated'
 export type IvMode = 'absolute' | 'proportional'
 
-export type Leg = {
+type Leg = {
   id: string
   underlying: string
   label: string

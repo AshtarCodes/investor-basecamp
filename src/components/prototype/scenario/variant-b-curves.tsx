@@ -208,13 +208,3 @@ export function CurvesContributionsView({
     </div>
   )
 }
-
-export function VariantB(props: VariantProps) {
-  const [selected, setSelected] = useState({ spy: props.primary.worst.spy, iv: props.primary.worst.iv })
-
-  return (
-    <div className="flex h-full flex-col overflow-auto bg-zinc-50 pb-20">
-      <CurvesContributionsView props={props} selected={selected} onSelect={setSelected} />
-    </div>
-  )
-}

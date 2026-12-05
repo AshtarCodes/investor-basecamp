@@ -4,12 +4,14 @@ import { Button } from '#/components/ui/button.tsx'
 import {
   betaFor,
   breaches,
+  DEFAULT_SCENARIO,
   fmtIv,
   fmtK,
   fmtMove,
   fmtUsd,
   parseList,
   pnlText,
+  PROPORTIONAL_IV_SHIFTS,
   thresholdDollars,
   UNDERLYINGS,
   type Result,
@@ -17,8 +19,6 @@ import {
   type Shock,
   type VariantProps,
 } from './model.ts'
-
-export const variantAName = 'Grid first'
 
 function cellStyle(shock: Shock | undefined, nlv: number, percent: number) {
   if (!shock) return {}
@@ -267,7 +267,7 @@ export function ScenarioBuilderAndWorst(props: VariantProps) {
                 <button
                   key={mode}
                   type="button"
-                  onClick={() => setScenario({ ...scenario, ivMode: mode, ivShifts: mode === 'absolute' ? [-10, -5, 0, 5, 10, 20] : [-50, -25, 0, 25, 50, 100] })}
+                  onClick={() => setScenario({ ...scenario, ivMode: mode, ivShifts: mode === 'absolute' ? DEFAULT_SCENARIO.ivShifts : PROPORTIONAL_IV_SHIFTS })}
                   className={`px-2 py-0.5 ${scenario.ivMode === mode ? 'bg-zinc-900 text-white' : ''}`}
                 >
                   {mode === 'absolute' ? 'points' : 'percent'}
@@ -420,17 +420,5 @@ export function GridContributionsView({
           )}
         </aside>
       </div>
-  )
-}
-
-export function VariantA(props: VariantProps) {
-  const [selected, setSelected] = useState({ spy: props.primary.worst.spy, iv: props.primary.worst.iv })
-  const [open, setOpen] = useState<string | null>('IREN')
-
-  return (
-    <div className="flex h-full flex-col overflow-auto bg-zinc-50 pb-20">
-      <ScenarioBuilderAndWorst {...props} />
-      <GridContributionsView props={props} selected={selected} onSelect={setSelected} open={open} setOpen={setOpen} />
-    </div>
   )
 }
