@@ -10,7 +10,7 @@ A v1 spec at `.scratch/portfolio-risk/spec.md` plus numbered implementation issu
 
 ✅ Done · 🔄 In progress · 🟢 Ready to start · 🙋 Ready, needs you · ⛔ Blocked · ❔ Needs triage · 🚫 Out of scope
 
-Updated 2026-12-07. **Build:** 🔄 2 · ⛔ 5. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
+Updated 2026-12-07. **Build:** ✅ 1 · 🔄 2 · ⛔ 4. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
 
 ### Build: the v1 spec's issues
 
@@ -19,8 +19,8 @@ In build order. Spec: [`.scratch/portfolio-risk/spec.md`](../portfolio-risk/spec
 | | # | Issue | Waiting on |
 | :-: | :-: | --- | --- |
 | 🔄 | 01 | [Engine host in the server](../portfolio-risk/issues/01-engine-host-in-the-server.md) | nothing |
-| 🔄 | 02 | [Domain schema](../portfolio-risk/issues/02-domain-schema.md) | nothing |
-| ⛔ | 03 | [Schwab client, fixtures, and Sync](../portfolio-risk/issues/03-schwab-client-and-sync.md) | 02 |
+| ✅ | 02 | [Domain schema](../portfolio-risk/issues/02-domain-schema.md) | nothing |
+| 🔄 | 03 | [Schwab client, fixtures, and Sync](../portfolio-risk/issues/03-schwab-client-and-sync.md) | nothing |
 | ⛔ | 04 | [Market inputs and beta](../portfolio-risk/issues/04-market-inputs-and-beta.md) | 01, 03 |
 | ⛔ | 05 | [Pricing service](../portfolio-risk/issues/05-pricing-service.md) | 04 |
 | ⛔ | 06 | [Promote the UI and remove the prototype](../portfolio-risk/issues/06-promote-the-ui.md) | 05 |
@@ -30,7 +30,14 @@ In build order. Spec: [`.scratch/portfolio-risk/spec.md`](../portfolio-risk/spec
 
 Calls the build made where the spec was unclear. Reverse any of them by telling the next session.
 
-_None yet._
+**Domain schema**
+- ⚠️ A Snapshot holds only balances (NLV, Cash, Margin Cushion inputs). Positions are the Portfolio's current set, and Sync replaces them, so holdings history isn't kept. This follows the spec and the Sync issue, but the glossary says a Snapshot is "an Account's complete holdings" and the core domain ticket says Snapshot history is kept. Needs your call.
+- "Sync" is used in code but isn't in `GLOSSARY.md`.
+- Money and quantities are stored as reals, not integer cents, because per-share average price × quantity can go past cents.
+- A Scenario stores its SPY moves and IV Shifts as shown (−7.5 means −7.5%) and has its own IV Shift mode. The `ivShiftMode` setting only shapes a new starter Scenario.
+- Copying to a Simulated Portfolio also copies Cash, Loss Thresholds and Portfolio-level settings, so the copy is measured against the same budget in Compare.
+- A beta override beats the cascade. Otherwise the cascade picks which lookback's stored beta to use, and no stored beta means 1.0, flagged.
+- Positions have an `underlying` column, which the spec didn't list; grouping, per-Underlying thresholds and beta need it.
 
 ### Decisions: open
 
