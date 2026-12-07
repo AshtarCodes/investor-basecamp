@@ -17,8 +17,12 @@ function start(root: string): WorkerHost {
     command: 'uv',
     args: ['run', '--project', join(root, 'packages/pricing-engine'), 'pricing-worker'],
     cwd: root,
-    // Fetched Treasury.gov months survive a worker restart for a day.
-    env: { ...process.env, PRICING_TREASURY_CACHE: join(root, '.local/pricing-engine') },
+    // Fetched Treasury.gov months survive a worker restart for a day. The e2e server names its own
+    // directory, seeded from the engine's fixtures, so it never reaches Treasury.gov.
+    env: {
+      ...process.env,
+      PRICING_TREASURY_CACHE: process.env.PRICING_TREASURY_CACHE || join(root, '.local/pricing-engine'),
+    },
   })
   process.once('SIGTERM', () => {
     void host.stop().finally(() => {
