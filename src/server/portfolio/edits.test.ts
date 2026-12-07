@@ -87,6 +87,35 @@ test('a Hypothetical Trade is added to and removed from a Simulated Portfolio on
   expect(getPortfolio(db, me, simulated.id)?.positions).toEqual([])
 })
 
+test("a Hypothetical Trade is paid from the Simulated Portfolio's Cash, and removing it refunds the Cash", () => {
+  const { db, me, simulated } = book()
+
+  // 1,000 Cash: buying the 236 put pays 236; selling a call for a 150 credit receives 150.
+  const put = addHypotheticalTrade(db, me, simulated.id, PUT)
+  expect(getPortfolio(db, me, simulated.id)?.cash).toBeCloseTo(764, 9)
+  const call = addHypotheticalTrade(db, me, simulated.id, {
+    ...PUT,
+    instrument: 'IREN  270115C00035000',
+    quantity: -1,
+    totalCost: -150,
+  })
+  expect(getPortfolio(db, me, simulated.id)?.cash).toBeCloseTo(914, 9)
+
+  removeHypotheticalTrade(db, me, simulated.id, put.id)
+  expect(getPortfolio(db, me, simulated.id)?.cash).toBeCloseTo(1_150, 9)
+  removeHypotheticalTrade(db, me, simulated.id, call.id)
+  expect(getPortfolio(db, me, simulated.id)?.cash).toBeCloseTo(1_000, 9)
+})
+
+test("a refused Hypothetical Trade leaves the Cash as it was", () => {
+  const { db, me, simulated } = book()
+
+  expect(() => addHypotheticalTrade(db, me, simulated.id, { ...PUT, quantity: 0 })).toThrow(/quantity/)
+  expect(() => removeHypotheticalTrade(db, me, simulated.id, 'nope')).toThrow(/No Hypothetical Trade/)
+
+  expect(getPortfolio(db, me, simulated.id)?.cash).toBe(1_000)
+})
+
 test("a Position is removed as a Hypothetical Trade only from its own Portfolio", () => {
   const { db, me, simulated } = book()
   addHypotheticalTrade(db, me, simulated.id, PUT)

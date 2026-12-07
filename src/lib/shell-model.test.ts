@@ -60,7 +60,7 @@ describe('railPortfolio', () => {
       { symbol: 'IREN', pnl: -2_488.25 },
       { symbol: 'SPY', pnl: 761.17 },
     ],
-    unpriced: [{ id: 'p9', instrument: 'SWVXX', message: 'no quote' }],
+    unpriced: [{ id: 'p9', instrument: 'SWVXX', message: 'no quote', totalCost: 1_250.37, nlvAtTotalCost: false }],
     lossThresholds: [
       { underlying: null },
       { underlying: 'IREN' },

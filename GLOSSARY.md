@@ -34,7 +34,7 @@ The stock, ETF, or index that a Position's value depends on. An equity Position'
 One option Position considered as part of a multi-option structure on the same Underlying.
 
 **Hypothetical Trade**:
-A Position you don't actually hold. It exists only inside a Simulated Portfolio.
+A Position you don't actually hold. It exists only inside a Simulated Portfolio, whose Cash pays its Total Cost when it is added and gets it back when it is removed.
 _Avoid_: What-if position, overlay
 
 ## Risk
@@ -63,7 +63,7 @@ A risk budget: the largest loss you accept being exposed to under a Portfolio's 
 _Avoid_: Stop-loss, limit, max loss
 
 **Net Liquidation Value**:
-A Portfolio's Cash plus the market value of its Positions.
+A Portfolio's Cash plus the market value of its Positions. An Account's is Schwab's, from its latest Snapshot. A Simulated Portfolio's is its own sum, with a Position v1 cannot price counted at its Total Cost, so a fresh copy is worth what its Account is.
 _Avoid_: Account value, equity, balance
 
 **Cash**:
