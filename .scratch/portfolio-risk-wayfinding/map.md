@@ -10,7 +10,7 @@ A v1 spec at `.scratch/portfolio-risk/spec.md` plus numbered implementation issu
 
 ✅ Done · 🔄 In progress · 🟢 Ready to start · 🙋 Ready, needs you · ⛔ Blocked · ❔ Needs triage · 🚫 Out of scope
 
-Updated 2026-12-07. **Build:** 🟢 2 · ⛔ 5. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
+Updated 2026-12-07. **Build:** 🔄 2 · ⛔ 5. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
 
 ### Build: the v1 spec's issues
 
@@ -18,13 +18,19 @@ In build order. Spec: [`.scratch/portfolio-risk/spec.md`](../portfolio-risk/spec
 
 | | # | Issue | Waiting on |
 | :-: | :-: | --- | --- |
-| 🟢 | 01 | [Engine host in the server](../portfolio-risk/issues/01-engine-host-in-the-server.md) | nothing |
-| 🟢 | 02 | [Domain schema](../portfolio-risk/issues/02-domain-schema.md) | nothing |
+| 🔄 | 01 | [Engine host in the server](../portfolio-risk/issues/01-engine-host-in-the-server.md) | nothing |
+| 🔄 | 02 | [Domain schema](../portfolio-risk/issues/02-domain-schema.md) | nothing |
 | ⛔ | 03 | [Schwab client, fixtures, and Sync](../portfolio-risk/issues/03-schwab-client-and-sync.md) | 02 |
 | ⛔ | 04 | [Market inputs and beta](../portfolio-risk/issues/04-market-inputs-and-beta.md) | 01, 03 |
 | ⛔ | 05 | [Pricing service](../portfolio-risk/issues/05-pricing-service.md) | 04 |
 | ⛔ | 06 | [Promote the UI and remove the prototype](../portfolio-risk/issues/06-promote-the-ui.md) | 05 |
 | ⛔ | 07 | [End-to-end flow](../portfolio-risk/issues/07-end-to-end-flow.md) | 06 |
+
+### Decided while you were away
+
+Calls the build made where the spec was unclear. Reverse any of them by telling the next session.
+
+_None yet._
 
 ### Decisions: open
 
