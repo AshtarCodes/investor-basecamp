@@ -138,7 +138,9 @@
         }
       },
       "required": [
-        "value"
+        "value",
+        "reason",
+        "residual"
       ],
       "title": "ImpliedVolatility",
       "type": "object"

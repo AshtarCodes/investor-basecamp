@@ -133,6 +133,7 @@
         }
       },
       "required": [
+        "ok",
         "error"
       ],
       "title": "FailedContract",
@@ -168,6 +169,7 @@
       },
       "required": [
         "id",
+        "ok",
         "error"
       ],
       "title": "Failure",
@@ -253,7 +255,9 @@
         }
       },
       "required": [
-        "value"
+        "value",
+        "reason",
+        "residual"
       ],
       "title": "ImpliedVolatility",
       "type": "object"
@@ -396,6 +400,7 @@
         }
       },
       "required": [
+        "ok",
         "iv",
         "flags",
         "prices",
@@ -489,7 +494,8 @@
       },
       "required": [
         "value",
-        "from"
+        "from",
+        "curveDate"
       ],
       "title": "RateQuote",
       "type": "object"
@@ -520,8 +526,10 @@
         }
       },
       "required": [
+        "type",
         "pid",
-        "workers"
+        "workers",
+        "protocol"
       ],
       "title": "Ready",
       "type": "object"
@@ -620,6 +628,7 @@
       },
       "required": [
         "id",
+        "ok",
         "result"
       ],
       "title": "Success",

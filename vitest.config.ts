@@ -7,6 +7,14 @@ export default defineConfig({
   test: {
     env: { BETTER_AUTH_URL: 'http://localhost:3000' },
     setupFiles: ['tests/setup.ts'],
+    // `pnpm test` and the pre-push hook leave `engine` out; `pnpm test:engine` runs only it.
+    tags: [
+      {
+        name: 'engine',
+        description: 'Spawns the real pricing worker through uv.',
+        timeout: 120_000,
+      },
+    ],
     projects: [
       {
         extends: true,
