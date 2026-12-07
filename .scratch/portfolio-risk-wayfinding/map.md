@@ -10,7 +10,7 @@ A v1 spec at `.scratch/portfolio-risk/spec.md` plus numbered implementation issu
 
 ✅ Done · 🔄 In progress · 🟢 Ready to start · 🙋 Ready, needs you · ⛔ Blocked · ❔ Needs triage · 🚫 Out of scope
 
-Updated 2026-12-07. **Build:** ✅ 5 · 🔄 1 · ⛔ 1. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
+Updated 2026-12-07. **Build:** ✅ 6 · 🔄 1. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
 
 ### Build: the v1 spec's issues
 
@@ -23,12 +23,24 @@ In build order. Spec: [`.scratch/portfolio-risk/spec.md`](../portfolio-risk/spec
 | ✅ | 03 | [Schwab client, fixtures, and Sync](../portfolio-risk/issues/03-schwab-client-and-sync.md) | nothing |
 | ✅ | 04 | [Market inputs and beta](../portfolio-risk/issues/04-market-inputs-and-beta.md) | nothing |
 | ✅ | 05 | [Pricing service](../portfolio-risk/issues/05-pricing-service.md) | nothing |
-| 🔄 | 06 | [Promote the UI and remove the prototype](../portfolio-risk/issues/06-promote-the-ui.md) | nothing |
-| ⛔ | 07 | [End-to-end flow](../portfolio-risk/issues/07-end-to-end-flow.md) | 06 |
+| ✅ | 06 | [Promote the UI and remove the prototype](../portfolio-risk/issues/06-promote-the-ui.md) | nothing |
+| 🔄 | 07 | [End-to-end flow](../portfolio-risk/issues/07-end-to-end-flow.md) | nothing |
 
 ### Decided while you were away
 
 Calls the build made where the spec was unclear. Reverse any of them by telling the next session.
+
+**Promote the UI and remove the prototype**
+- ⚠️ Adding a Hypothetical Trade didn't touch Cash, so buying 10 puts raised the copy's NLV by their premium. Now a trade debits Cash by its Total Cost (a sale credits it), and removing it reverses that. (Orchestrator's call; built in End-to-end flow.)
+- ⚠️ A Simulated Portfolio left unpriced Positions (SWVXX) out of NLV, so a fresh copy started ~$1,250 below its Account. Now they count at Total Cost there, flagged. (Orchestrator's call; built in End-to-end flow.)
+- `/` with no Portfolio runs the first Sync, so a new user lands on an Account.
+- Compare always puts the source first and the copy second; the difference is copy − source whichever page you open it from. The difference grid adds breach counts and "cleared"/"new" markers.
+- Scenario builder edits are sent 400 ms after the last change, as one edit, with the grid updated optimistically. Beta, Cash and threshold edits commit on Enter or blur.
+- The whole-Portfolio Loss Threshold is a percent of NLV; per-Underlying thresholds are dollars.
+- A risk-reduction pass copy is named "Risk-reduction pass on {name}". That phrase isn't in `GLOSSARY.md`.
+- Dropped from the Inspector because the server has no data for them: HV20/HV30, company name.
+- Fixture market data was shifted to one session on 2026-10-26 (times only, prices untouched), and 20 IREN put quotes were built from chain rows so a put can be added by OCC symbol.
+- Playwright's installed Chromium (1228) is older than `@playwright/test` expects (1248). Builders used a temporary config pointing at 1228. Run `pnpm exec playwright install chromium` once to make `pnpm test:e2e` work as-is.
 
 **Pricing service**
 - A 50 Position × 66 Shock list takes about 140 ms (target 1 s).
