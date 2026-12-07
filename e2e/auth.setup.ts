@@ -8,6 +8,7 @@ setup('create an account through the sign-in page', async ({ page }) => {
   await page.getByLabel('Password').fill('e2e-password-123')
   await page.getByRole('button', { name: 'Create account' }).click()
 
-  await expect(page.getByText('Signed in as e2e@example.com')).toBeVisible()
+  await expect(page).toHaveURL(/\/p\/[^/]+$/)
+  await expect(page.getByText('e2e@example.com')).toBeVisible()
   await page.context().storageState({ path: 'e2e/.auth/user.json' })
 })

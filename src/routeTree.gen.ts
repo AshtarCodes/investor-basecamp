@@ -11,10 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SignInRouteImport } from './routes/sign-in'
-import { Route as PrototypePortfolioRouteImport } from './routes/prototype/portfolio'
-import { Route as PrototypeScenarioRouteImport } from './routes/prototype/scenario'
-import { Route as PrototypeShellRouteImport } from './routes/prototype/shell'
+import { Route as PPortfolioIdRouteImport } from './routes/p/$portfolioId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as PPortfolioIdIndexRouteImport } from './routes/p/$portfolioId/index'
+import { Route as PPortfolioIdCompareRouteImport } from './routes/p/$portfolioId/compare'
+import { Route as PPortfolioIdScenarioRouteImport } from './routes/p/$portfolioId/scenario'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -26,19 +27,9 @@ const SignInRoute = SignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PrototypePortfolioRoute = PrototypePortfolioRouteImport.update({
-  id: '/prototype/portfolio',
-  path: '/prototype/portfolio',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrototypeScenarioRoute = PrototypeScenarioRouteImport.update({
-  id: '/prototype/scenario',
-  path: '/prototype/scenario',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PrototypeShellRoute = PrototypeShellRouteImport.update({
-  id: '/prototype/shell',
-  path: '/prototype/shell',
+const PPortfolioIdRoute = PPortfolioIdRouteImport.update({
+  id: '/p/$portfolioId',
+  path: '/p/$portfolioId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
@@ -46,65 +37,82 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PPortfolioIdIndexRoute = PPortfolioIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PPortfolioIdRoute,
+} as any)
+const PPortfolioIdCompareRoute = PPortfolioIdCompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => PPortfolioIdRoute,
+} as any)
+const PPortfolioIdScenarioRoute = PPortfolioIdScenarioRouteImport.update({
+  id: '/scenario',
+  path: '/scenario',
+  getParentRoute: () => PPortfolioIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
-  '/prototype/portfolio': typeof PrototypePortfolioRoute
-  '/prototype/scenario': typeof PrototypeScenarioRoute
-  '/prototype/shell': typeof PrototypeShellRoute
+  '/p/$portfolioId': typeof PPortfolioIdRouteWithChildren
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/p/$portfolioId/compare': typeof PPortfolioIdCompareRoute
+  '/p/$portfolioId/scenario': typeof PPortfolioIdScenarioRoute
+  '/p/$portfolioId/': typeof PPortfolioIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
-  '/prototype/portfolio': typeof PrototypePortfolioRoute
-  '/prototype/scenario': typeof PrototypeScenarioRoute
-  '/prototype/shell': typeof PrototypeShellRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/p/$portfolioId/compare': typeof PPortfolioIdCompareRoute
+  '/p/$portfolioId/scenario': typeof PPortfolioIdScenarioRoute
+  '/p/$portfolioId': typeof PPortfolioIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/sign-in': typeof SignInRoute
-  '/prototype/portfolio': typeof PrototypePortfolioRoute
-  '/prototype/scenario': typeof PrototypeScenarioRoute
-  '/prototype/shell': typeof PrototypeShellRoute
+  '/p/$portfolioId': typeof PPortfolioIdRouteWithChildren
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/p/$portfolioId/compare': typeof PPortfolioIdCompareRoute
+  '/p/$portfolioId/scenario': typeof PPortfolioIdScenarioRoute
+  '/p/$portfolioId/': typeof PPortfolioIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/sign-in'
-    | '/prototype/portfolio'
-    | '/prototype/scenario'
-    | '/prototype/shell'
+    | '/p/$portfolioId'
     | '/api/auth/$'
+    | '/p/$portfolioId/compare'
+    | '/p/$portfolioId/scenario'
+    | '/p/$portfolioId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/sign-in'
-    | '/prototype/portfolio'
-    | '/prototype/scenario'
-    | '/prototype/shell'
     | '/api/auth/$'
+    | '/p/$portfolioId/compare'
+    | '/p/$portfolioId/scenario'
+    | '/p/$portfolioId'
   id:
     | '__root__'
     | '/'
     | '/sign-in'
-    | '/prototype/portfolio'
-    | '/prototype/scenario'
-    | '/prototype/shell'
+    | '/p/$portfolioId'
     | '/api/auth/$'
+    | '/p/$portfolioId/compare'
+    | '/p/$portfolioId/scenario'
+    | '/p/$portfolioId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SignInRoute: typeof SignInRoute
-  PrototypePortfolioRoute: typeof PrototypePortfolioRoute
-  PrototypeScenarioRoute: typeof PrototypeScenarioRoute
-  PrototypeShellRoute: typeof PrototypeShellRoute
+  PPortfolioIdRoute: typeof PPortfolioIdRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -124,25 +132,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignInRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/prototype/portfolio': {
-      id: '/prototype/portfolio'
-      path: '/prototype/portfolio'
-      fullPath: '/prototype/portfolio'
-      preLoaderRoute: typeof PrototypePortfolioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/prototype/scenario': {
-      id: '/prototype/scenario'
-      path: '/prototype/scenario'
-      fullPath: '/prototype/scenario'
-      preLoaderRoute: typeof PrototypeScenarioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/prototype/shell': {
-      id: '/prototype/shell'
-      path: '/prototype/shell'
-      fullPath: '/prototype/shell'
-      preLoaderRoute: typeof PrototypeShellRouteImport
+    '/p/$portfolioId': {
+      id: '/p/$portfolioId'
+      path: '/p/$portfolioId'
+      fullPath: '/p/$portfolioId'
+      preLoaderRoute: typeof PPortfolioIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/$': {
@@ -152,15 +146,50 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/p/$portfolioId/': {
+      id: '/p/$portfolioId/'
+      path: '/'
+      fullPath: '/p/$portfolioId/'
+      preLoaderRoute: typeof PPortfolioIdIndexRouteImport
+      parentRoute: typeof PPortfolioIdRoute
+    }
+    '/p/$portfolioId/compare': {
+      id: '/p/$portfolioId/compare'
+      path: '/compare'
+      fullPath: '/p/$portfolioId/compare'
+      preLoaderRoute: typeof PPortfolioIdCompareRouteImport
+      parentRoute: typeof PPortfolioIdRoute
+    }
+    '/p/$portfolioId/scenario': {
+      id: '/p/$portfolioId/scenario'
+      path: '/scenario'
+      fullPath: '/p/$portfolioId/scenario'
+      preLoaderRoute: typeof PPortfolioIdScenarioRouteImport
+      parentRoute: typeof PPortfolioIdRoute
+    }
   }
 }
+
+interface PPortfolioIdRouteChildren {
+  PPortfolioIdCompareRoute: typeof PPortfolioIdCompareRoute
+  PPortfolioIdScenarioRoute: typeof PPortfolioIdScenarioRoute
+  PPortfolioIdIndexRoute: typeof PPortfolioIdIndexRoute
+}
+
+const PPortfolioIdRouteChildren: PPortfolioIdRouteChildren = {
+  PPortfolioIdCompareRoute: PPortfolioIdCompareRoute,
+  PPortfolioIdScenarioRoute: PPortfolioIdScenarioRoute,
+  PPortfolioIdIndexRoute: PPortfolioIdIndexRoute,
+}
+
+const PPortfolioIdRouteWithChildren = PPortfolioIdRoute._addFileChildren(
+  PPortfolioIdRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SignInRoute: SignInRoute,
-  PrototypePortfolioRoute: PrototypePortfolioRoute,
-  PrototypeScenarioRoute: PrototypeScenarioRoute,
-  PrototypeShellRoute: PrototypeShellRoute,
+  PPortfolioIdRoute: PPortfolioIdRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

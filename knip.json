@@ -1,11 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreBinaries": ["uv"],
-  "workspaces": {
-    ".": {
-      "entry": ["src/server/risk/functions.ts"]
-    }
-  },
   "playwright": {
     "entry": ["e2e/**/*.spec.ts", "e2e/**/*.setup.ts"]
   }

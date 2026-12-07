@@ -8,6 +8,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { db } from '#/db/index.ts'
 import { requireSession } from '#/lib/session.ts'
 import { marketDataClient } from '#/server/market/cache.ts'
+import { chainContracts } from '#/server/market/chain.ts'
 import * as edits from '#/server/portfolio/edits.ts'
 import { copyPortfolio, listPortfolios } from '#/server/portfolio/portfolio.ts'
 import * as scenarios from '#/server/portfolio/scenario.ts'
@@ -64,6 +65,12 @@ export const compareFn = createServerFn({ method: 'GET' })
   .handler(({ data, context }) =>
     risk.compare(deps(), context.userId, data.portfolioId, data.otherId, data.scenarioId, now()),
   )
+
+/** `ChainView`: an Underlying's option chain with each contract's Mark, for Add Position. */
+export const chainFn = createServerFn({ method: 'GET' })
+  .middleware([requireSession])
+  .validator(input.symbolInput)
+  .handler(({ data }) => chainContracts(marketDataClient(), data.symbol))
 
 // ---------------------------------------------------------------------------------------------
 // Edits
