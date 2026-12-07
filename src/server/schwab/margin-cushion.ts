@@ -17,7 +17,11 @@ interface MarginInputs {
  * marginable value meets the call when equity − F = ratio × (marginable − F),
  * so F = (equity − requirement) / (1 − ratio), shown as a percent of NLV. It
  * assumes the fall comes from marginable holdings at today's requirement
- * ratio; long option value is outside it. Negative means already in a call.
+ * ratio; long option value is outside it.
+ *
+ * At or below the requirement it is the shortfall instead, negative: equity −
+ * requirement as a percent of NLV. (Then the ratio can reach 1 or more, where
+ * the fall formula divides by zero or flips sign.)
  */
 export function marginCushion({
   netLiquidationValue,
@@ -26,6 +30,10 @@ export function marginCushion({
   maintenanceRequirement,
 }: MarginInputs): number | null {
   if (cash >= 0 || schwabEquity === null || maintenanceRequirement === null) return null
+  if (schwabEquity <= maintenanceRequirement) {
+    return (100 * (schwabEquity - maintenanceRequirement)) / netLiquidationValue
+  }
+  // Equity above the requirement and a loan keep the ratio under 1.
   const marginable = schwabEquity - cash
   const ratio = maintenanceRequirement / marginable
   const fall = (schwabEquity - maintenanceRequirement) / (1 - ratio)

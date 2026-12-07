@@ -1,7 +1,12 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
-import { createSchwabClient, type SchwabClient, SchwabReconnectError } from './client.ts'
+import {
+  createSchwabClient,
+  type SchwabClient,
+  SchwabReconnectError,
+  type SchwabTransport,
+} from './client.ts'
 
 // The CLI (`pnpm schwab`, tools/schwab) owns the Schwab login and the one
 // Keychain item holding the OAuth tokens. The app only reads that item; it
@@ -50,9 +55,6 @@ async function readKeychainAccessToken(): Promise<string> {
 export function createLiveSchwabClient({
   accessToken = readKeychainAccessToken,
   fetch = globalThis.fetch,
-}: {
-  accessToken?: () => Promise<string>
-  fetch?: (url: URL, init: RequestInit) => Promise<Response>
-} = {}): SchwabClient {
+}: Partial<SchwabTransport> = {}): SchwabClient {
   return createSchwabClient('live', { accessToken, fetch })
 }

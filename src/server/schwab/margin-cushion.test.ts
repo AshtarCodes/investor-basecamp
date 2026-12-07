@@ -27,7 +27,7 @@ test('an Account that is not borrowing has no Margin Cushion', () => {
   ).toBeNull()
 })
 
-test('an Account already below its requirement has a negative Margin Cushion', () => {
+test('an Account below its requirement has a negative Margin Cushion: the shortfall as a percent of NLV', () => {
   expect(
     marginCushion({
       netLiquidationValue: 10000,
@@ -35,5 +35,18 @@ test('an Account already below its requirement has a negative Margin Cushion', (
       schwabEquity: 9000,
       maintenanceRequirement: 9100,
     }),
-  ).toBeLessThan(0)
+  ).toBeCloseTo(-1, 6)
+})
+
+test('a requirement above the whole marginable value is a shortfall, not a cushion', () => {
+  // Marginable value 4,518.89 + 3,250.40 = 7,769.29 is under the 8,000
+  // requirement: 3,481.11 short, 25.61% of NLV 13,590.89.
+  expect(
+    marginCushion({
+      netLiquidationValue: 13590.89,
+      cash: -3250.4,
+      schwabEquity: 4518.89,
+      maintenanceRequirement: 8000,
+    }),
+  ).toBeCloseTo(-25.6136, 4)
 })
