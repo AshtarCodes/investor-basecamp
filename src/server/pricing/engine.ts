@@ -30,6 +30,9 @@ function start(root: string): WorkerHost {
   return host
 }
 
+/** What market-input and pricing code needs of the worker: its `request`. */
+export type PricingEngine = Pick<WorkerHost, 'request'>
+
 /** The pricing worker for this server process, run from the repository root (the cwd). */
 export function pricingEngine(): WorkerHost {
   globalThis.investorBasecampPricingEngine ??= start(process.cwd())

@@ -25,7 +25,7 @@ import type {
 
 /** The result each request type answers with. Extending the record makes a request type the
  * schema gains, or a result outside `Success.result`, a type error here. */
-interface WorkerResults extends Record<RequestType, Success['result']> {
+export interface WorkerResults extends Record<RequestType, Success['result']> {
   price: PriceResult
   batch: BatchResult
   rate: RateQuote

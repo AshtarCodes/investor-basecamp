@@ -25,3 +25,14 @@ test('quotes leave out unknown symbols and the blocks not asked for', async () =
   expect(quotes.SPY?.fundamental?.divFreq).toBe(4)
   expect(quotes.SPY?.reference).toBeUndefined()
 })
+
+test('weekly and monthly price history are the daily candles rolled up, as Schwab answers them', async () => {
+  const weekly = await client.priceHistory({ symbol: 'IREN', periodType: 'year', period: 2, frequencyType: 'weekly' })
+  const monthly = await client.priceHistory({ symbol: 'IREN', periodType: 'year', period: 5, frequencyType: 'monthly' })
+
+  // The first daily candles are Wed 2025-10-22 (close 51.83), Thu 23 (55.86) and Fri 24 (62.90);
+  // the last is Thu 2026-10-22. That is 53 weeks, Monday to Friday, and 13 months.
+  expect(weekly.candles).toHaveLength(53)
+  expect(weekly.candles[0]).toEqual(expect.objectContaining({ open: 53.65, close: 62.9 }))
+  expect(monthly.candles).toHaveLength(13)
+})

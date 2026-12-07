@@ -1,6 +1,6 @@
 # Market inputs and beta
 
-Status: ready-for-agent
+Status: done
 Blocked by: [01](01-engine-host-in-the-server.md), [03](03-schwab-client-and-sync.md)
 
 ## What

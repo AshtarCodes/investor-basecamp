@@ -12,6 +12,10 @@ A loader loads what the route needs before paint. A server function is the serve
 
 Server code prices through `pricingEngine()` in `src/server/pricing/engine.ts`: one `pricing-worker` per server process (ADR 0007), started on the first request and stopped on SIGTERM. `request(type, body)` takes a request without its `id` and `type` and resolves with that type's result, or rejects with a `PricingError` carrying the worker's error code. The host retries an `internal` error or a dead worker once; do not retry around it. The protocol types in `protocol.gen.ts` are generated from the engine's schemas: after `pnpm --filter pricing-engine schema`, run `pnpm pricing:types`.
 
+## Market inputs
+
+Schwab payloads become worker requests in `src/server/market/`, the app's own copy of the mapping (spec decision 1): `marketInputs` gives each option Position a ready `PriceRequest` at its Mark, or a refusal for that Position alone (a quote over 30 minutes old is refused). `betasForScenario` refreshes stored betas once per New York date. Read Schwab through `marketDataClient()`, which caches market data for a minute.
+
 ## Session gate
 
 A page or server function that requires a session follows `src/lib/AGENTS.md`.
