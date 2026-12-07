@@ -138,20 +138,48 @@ test('an index option is European on a parity forward from the chain call and pu
   ])
 })
 
-test('a quote more than 30 minutes old is refused, and only that option', async () => {
-  const { engine } = fakeEngine()
-  // The Jan 35 call was quoted at 14:05:52.5 UTC (30.1 minutes before), the Nov 21 put at
-  // 14:06:04.6 (29.9 minutes before).
-  const now = '2026-10-23T14:36:00.000Z'
+test("a quote more than 30 minutes older than the fetch's newest is refused, and only that option", async () => {
+  const { engine } = fakeEngine({ forward: { value: 772.3, from: 'parity-forward' } })
+  // The IREN Jan 35 call was quoted on 2026-10-23 at 14:05:52.5 UTC; the XSP 768 put on
+  // 2026-10-26 at 14:49:09.2, three days later. The market's "as of" is the newest quote, not the
+  // wall clock, so the IREN call is stale against the XSP put however late `now` is.
+  const now = '2026-12-07T12:00:00.000Z'
 
-  const { options } = await inputsAt(now, engine, ['IREN  270115C00035000', 'IREN  261120P00021000'])
+  const fetched = await inputsAt(now, engine, ['IREN  270115C00035000', 'XSP   261218P00768000'])
 
-  expect(options['IREN  270115C00035000']).toEqual({
+  expect(fetched.options['IREN  270115C00035000']).toEqual({
     ok: false,
     reason: 'stale-quote',
-    message: 'the option quote is 30 minutes old (the market may be closed)',
+    message: "the option quote is 4363 minutes older than the newest quote (the market may have been closed)",
   })
-  expect(options['IREN  261120P00021000']).toEqual(expect.objectContaining({ ok: true }))
+  expect(fetched.options['XSP   261218P00768000']).toEqual(expect.objectContaining({ ok: true }))
+  expect(fetched.asOf).toBe('2026-10-26T14:49:09.222Z')
+  // Valuation stays at the caller's `now`.
+  expect(fetched.valuation).toBe(now)
+})
+
+test('quotes within 30 minutes of the newest are fresh, however old they are by the clock', async () => {
+  const { engine } = fakeEngine()
+  // The three IREN options were quoted between 14:05:52.5 and 14:06:04.6 UTC on 2026-10-23.
+  const fetched = await inputsAt('2026-12-07T12:00:00.000Z', engine, [
+    'IREN  270115C00035000',
+    'IREN  280121C00060000',
+    'IREN  261120P00021000',
+  ])
+
+  expect(Object.values(fetched.options).map((o) => o.ok)).toEqual([true, true, true])
+  expect(fetched.asOf).toBe('2026-10-23T14:06:04.605Z')
+})
+
+test('with no option quotes the "as of" is the newest equity quote, and null with none', async () => {
+  const { engine } = fakeEngine()
+
+  const equities = await inputsAt('2026-10-23T14:10:00Z', engine, [], ['IREN', 'SPY', '$XSP'])
+  const nothing = await inputsAt('2026-10-23T14:10:00Z', engine, [], [])
+
+  // SPY's quote, 23:59:58.653 UTC, is newer than IREN's; $XSP has no quoteTime.
+  expect(equities.asOf).toBe('2026-10-23T23:59:58.653Z')
+  expect(nothing.asOf).toBeNull()
 })
 
 test('an option Schwab has no quote for, or that is not an OCC symbol, is refused', async () => {

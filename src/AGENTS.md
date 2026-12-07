@@ -14,7 +14,7 @@ Server code prices through `pricingEngine()` in `src/server/pricing/engine.ts`: 
 
 ## Market inputs
 
-Schwab payloads become worker requests in `src/server/market/`, the app's own copy of the mapping (spec decision 1): `marketInputs` gives each option Position a ready `PriceRequest` at its Mark, or a refusal for that Position alone (a quote over 30 minutes old is refused). `betasForScenario` refreshes stored betas once per New York date. Read Schwab through `marketDataClient()`, which caches market data for a minute.
+Schwab payloads become worker requests in `src/server/market/`, the app's own copy of the mapping (spec decision 1): `marketInputs` gives each option Position a ready `PriceRequest` at its Mark, or a refusal for that Position alone (a quote more than 30 minutes older than the fetch's newest quote is refused; that newest quoteTime is `asOf`, the market data's timestamp, while valuation stays at the caller's `now`). `betasForScenario` refreshes stored betas once per New York date. Read Schwab through `marketDataClient()`, which caches market data for a minute.
 
 ## Session gate
 

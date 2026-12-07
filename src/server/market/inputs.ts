@@ -20,7 +20,11 @@ import type { SchwabChain, SchwabFundamental, SchwabQuote } from '#/server/schwa
 
 import { type OccSymbol, parseOcc } from './occ.ts'
 
-/** An option quote older than this is refused (the reference's `STALE_QUOTE_SECONDS`). */
+/**
+ * An option quote more than this older than the newest option quote in the same fetch (the
+ * market's "as of") is refused. Measured against the market, not the wall clock, so a closed
+ * market's last quotes still price.
+ */
 const STALE_QUOTE_MS = 30 * 60 * 1000
 
 const EXERCISE = { A: 'american', E: 'european' } as const
@@ -75,8 +79,13 @@ type EquityQuote =
   | { ok: false; reason: 'no-quote'; message: string }
 
 export interface MarketInputs {
-  /** The valuation instant every request is priced at. */
+  /** The valuation instant every request is priced at: the caller's `now`. */
   valuation: string
+  /**
+   * The market data's "as of": the newest option quoteTime in the fetch, else the newest equity
+   * quoteTime, else null when no quote carried one.
+   */
+  asOf: string | null
   /** By OCC symbol. */
   options: Record<string, OptionInputs>
   /** By ticker. */
@@ -114,10 +123,11 @@ export async function marketInputs(
   const optionSymbols = [...new Set(instruments.options)]
   const optionQuotes = await schwab.quotes(optionSymbols, ['quote', 'reference'])
 
+  const newestOption = newestQuoteTime(optionSymbols.map((s) => optionQuotes[s]))
   const options: Record<string, OptionInputs> = {}
   const facts: OptionFacts[] = []
   for (const symbol of optionSymbols) {
-    const read = readOption(symbol, optionQuotes[symbol], now)
+    const read = readOption(symbol, optionQuotes[symbol], newestOption)
     if ('ok' in read) options[symbol] = read
     else facts.push(read)
   }
@@ -138,13 +148,30 @@ export async function marketInputs(
   }
 
   const equities: Record<string, EquityQuote> = {}
-  for (const ticker of new Set(instruments.equities)) {
+  const equityTickers = [...new Set(instruments.equities)]
+  for (const ticker of equityTickers) {
     equities[ticker] = equityQuote(ticker, underlyingQuotes[ticker])
   }
-  return { valuation, options, equities }
+  const newest = newestOption ?? newestQuoteTime(equityTickers.map((t) => underlyingQuotes[t]))
+  const asOf = newest == null ? null : new Date(newest).toISOString()
+  return { valuation, asOf, options, equities }
 }
 
-function readOption(symbol: string, quote: SchwabQuote | undefined, now: Date): OptionFacts | Refused {
+/** The newest `quoteTime` among quotes, epoch milliseconds, or undefined when none has one. */
+function newestQuoteTime(quotes: readonly (SchwabQuote | undefined)[]) {
+  let newest: number | undefined
+  for (const quote of quotes) {
+    const time = quote?.quote?.quoteTime
+    if (time != null && time > 0 && (newest === undefined || time > newest)) newest = time
+  }
+  return newest
+}
+
+function readOption(
+  symbol: string,
+  quote: SchwabQuote | undefined,
+  newest: number | undefined,
+): OptionFacts | Refused {
   const occ = parseOcc(symbol)
   if (!occ) {
     return refuse('not-occ', `not an OCC option symbol (padded root, YYMMDD, C or P, 8-digit strike): ${JSON.stringify(symbol)}`)
@@ -157,10 +184,14 @@ function readOption(symbol: string, quote: SchwabQuote | undefined, now: Date): 
   if (quoteTime == null) {
     return refuse('stale-quote', "Schwab gave no quoteTime, so the quote's age is unknown")
   }
-  const age = now.getTime() - quoteTime
+  // `newest` is set: this quote has a quoteTime.
+  const age = newest! - quoteTime
   if (age > STALE_QUOTE_MS) {
     const minutes = Math.round(age / 60_000)
-    return refuse('stale-quote', `the option quote is ${minutes} minutes old (the market may be closed)`)
+    return refuse(
+      'stale-quote',
+      `the option quote is ${minutes} minutes older than the newest quote (the market may have been closed)`,
+    )
   }
   const exerciseType = quote.reference?.exerciseType
   if (!exerciseType) return refuse('no-exercise-style', "Schwab's quote has no exerciseType")
