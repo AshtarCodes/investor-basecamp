@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process'
 import type { ChildProcessByStdio } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import type { Readable, Writable } from 'node:stream'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import type {
   BatchResult,
@@ -14,6 +15,7 @@ import type {
   Failure,
   PriceResult,
   RateQuote,
+  Ready,
   Sourced,
   Success,
   WorkerError,
@@ -21,8 +23,9 @@ import type {
   WorkerResponse,
 } from './protocol.gen.ts'
 
-/** The result each request type answers with. */
-interface WorkerResults {
+/** The result each request type answers with. Extending the record makes a request type the
+ * schema gains, or a result outside `Success.result`, a type error here. */
+interface WorkerResults extends Record<RequestType, Success['result']> {
   price: PriceResult
   batch: BatchResult
   rate: RateQuote
@@ -57,12 +60,8 @@ interface WorkerHostOptions {
   args: readonly string[]
   cwd?: string
   env?: NodeJS.ProcessEnv
-  /** How long a start may take to print the ready line. `uv run` may sync the venv first. */
-  readyTimeoutMs?: number
   /** How long a request may take before the worker is treated as hung, killed and restarted. */
   requestTimeoutMs?: number
-  /** How long `stop` waits after SIGTERM before it kills the worker. */
-  stopTimeoutMs?: number
 }
 
 export interface WorkerHost {
@@ -72,7 +71,13 @@ export interface WorkerHost {
   stop(): Promise<void>
 }
 
-const PROTOCOL_VERSION = 1
+const PROTOCOL_VERSION: Ready['protocol'] = 1
+// How long a start may take to print the ready line: `uv run` may sync the venv first.
+const READY_TIMEOUT_MS = 120_000
+// How long `stop` waits after SIGTERM before it kills the worker.
+const STOP_TIMEOUT_MS = 5_000
+// How long a dead worker's last output may take to be read once its process has exited.
+const DRAIN_MS = 1_000
 
 /** The worker went away (an exit, a failed spawn, a hang), so this attempt has no answer. */
 class WorkerGone extends Error {}
@@ -101,7 +106,10 @@ interface Waiter<T> {
   reject: (error: WorkerGone) => void
 }
 
-/** One spawned worker process. */
+/**
+ * One spawned worker process, in a process group of its own: the host spawns `uv run`, which
+ * cannot forward SIGKILL, so a kill goes to the group to reach the Python worker and its pool.
+ */
 class Connection {
   readonly ready: Promise<void>
   readonly exited: Promise<Exit>
@@ -109,22 +117,26 @@ class Connection {
   private readyWaiter: Waiter<void> | null = null
   private waiting: (Waiter<string> & { id: number }) | null = null
 
-  constructor(
-    private readonly child: Child,
-    readyTimeoutMs: number,
-  ) {
+  constructor(private readonly child: Child) {
     this.ready = new Promise<void>((resolve, reject) => {
       this.readyWaiter = { resolve, reject }
     })
     const timer = setTimeout(() => {
-      this.fail(new WorkerGone(`the pricing worker printed no ready line in ${readyTimeoutMs} ms`))
-    }, readyTimeoutMs)
+      this.fail(new WorkerGone(`the pricing worker printed no ready line in ${READY_TIMEOUT_MS} ms`))
+    }, READY_TIMEOUT_MS)
     const clear = () => clearTimeout(timer)
     this.ready.then(clear, clear)
+    const lines = createInterface({ input: child.stdout })
+    lines.on('line', (line) => this.read(line))
+    const drained = new Promise<void>((resolve) => lines.once('close', resolve))
     this.exited = new Promise<Exit>((resolve) => {
       child.once('exit', (code, signal) => {
-        this.gone(new WorkerGone(`the pricing worker ended with ${describeExit({ code, signal })}`))
-        resolve({ code, signal })
+        // 'exit' can come before the last lines are read; a response written just before the
+        // worker died still answers its request.
+        void Promise.race([drained, sleep(DRAIN_MS, undefined, { ref: false })]).then(() => {
+          this.gone(new WorkerGone(`the pricing worker ended with ${describeExit({ code, signal })}`))
+          resolve({ code, signal })
+        })
       })
       child.once('error', (error) => {
         this.gone(new WorkerGone(`the pricing worker failed: ${error.message}`))
@@ -132,7 +144,6 @@ class Connection {
       })
     })
     child.stdin.on('error', () => {}) // a write to a dead worker; its exit reports the failure
-    createInterface({ input: child.stdout }).on('line', (line) => this.read(line))
   }
 
   get isAlive(): boolean {
@@ -165,11 +176,11 @@ class Connection {
     })
   }
 
-  /** SIGTERM, then SIGKILL if the worker has not exited within `timeoutMs`. */
-  async stop(timeoutMs: number): Promise<Exit> {
+  /** SIGTERM, which `uv run` forwards, then SIGKILL if the worker has not exited in time. */
+  async stop(): Promise<Exit> {
     if (this.child.exitCode !== null || this.child.signalCode !== null) return this.exited
     this.child.kill('SIGTERM')
-    const timer = setTimeout(() => this.child.kill('SIGKILL'), timeoutMs)
+    const timer = setTimeout(() => this.killGroup(), STOP_TIMEOUT_MS)
     const exit = await this.exited
     clearTimeout(timer)
     return exit
@@ -206,7 +217,16 @@ class Connection {
   /** The worker is unusable: fail whatever waits on it, and kill it. */
   private fail(error: WorkerGone) {
     this.gone(error)
-    this.child.kill('SIGKILL')
+    this.killGroup()
+  }
+
+  private killGroup() {
+    if (this.child.pid === undefined) return
+    try {
+      process.kill(-this.child.pid, 'SIGKILL')
+    } catch {
+      // the group has already gone
+    }
   }
 
   private gone(error: WorkerGone) {
@@ -223,7 +243,7 @@ class Connection {
  * restarted worker if needed; a second failure is the request's.
  */
 export function createWorkerHost(options: WorkerHostOptions): WorkerHost {
-  const { readyTimeoutMs = 120_000, requestTimeoutMs = 120_000, stopTimeoutMs = 5_000 } = options
+  const { requestTimeoutMs = 120_000 } = options
   let connection: Connection | null = null
   let stopped = false
   let nextId = 1
@@ -235,8 +255,9 @@ export function createWorkerHost(options: WorkerHostOptions): WorkerHost {
         cwd: options.cwd,
         env: options.env,
         stdio: ['pipe', 'pipe', 'inherit'],
+        detached: true, // its own process group, so a kill reaches the worker under `uv run`
       })
-      connection = new Connection(child, readyTimeoutMs)
+      connection = new Connection(child)
     }
     await connection.ready
     return connection
@@ -275,7 +296,7 @@ export function createWorkerHost(options: WorkerHostOptions): WorkerHost {
       const current = connection
       connection = null
       if (!current) return
-      const exit = await current.stop(stopTimeoutMs)
+      const exit = await current.stop()
       if (!isCleanStop(exit)) console.error(`pricing worker: stopped with ${describeExit(exit)}`)
     },
   }

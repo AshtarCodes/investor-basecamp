@@ -45,6 +45,12 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (action === 'internal' || action === 'model_error') fail(action)
   if (action === 'ok-then-exit') { send({ id: request.id, ok: true, result }); process.exit(0) }
   if (action === 'die') process.exit(1)
+  if (action === 'hang') {
+    // Like 'uv run' over the Python worker: the hung process has a child of its own.
+    const child = require('node:child_process').spawn(
+      process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+    log({ event: 'child', spawn, pid: child.pid })
+  }
 })
 `
 
@@ -56,7 +62,7 @@ interface Fake {
   onSigterm?: 'exit0' | 'default'
 }
 interface Entry {
-  event: 'spawn' | 'request' | 'sigterm'
+  event: 'spawn' | 'request' | 'sigterm' | 'child'
   spawn: number
   pid?: number
   index?: number
@@ -199,11 +205,15 @@ test('a worker that died while idle is restarted without using the retry', async
   expect(spawns()).toHaveLength(2)
 })
 
-test('a worker that hangs is killed, restarted, and the request retried', async () => {
+test('a worker that hangs is killed with its children, restarted, and the request retried', async () => {
   quietErrors()
-  const { host, spawns } = fakeHost({ plan: ['hang', 'ok'] }, { requestTimeoutMs: 300 })
+  const { host, entries, spawns } = fakeHost({ plan: ['hang', 'ok'] }, { requestTimeoutMs: 300 })
   await expect(host.request('rate', RATE)).resolves.toEqual({ spawn: 1, index: 1, type: 'rate' })
-  expect(isRunning(spawns()[0]?.pid)).toBe(false)
+  const child = entries().find((entry) => entry.event === 'child')
+  await vi.waitFor(() => {
+    expect(isRunning(spawns()[0]?.pid)).toBe(false)
+    expect(isRunning(child?.pid)).toBe(false)
+  })
 })
 
 test('a worker that exits before its ready line is started once more, not twice', async () => {

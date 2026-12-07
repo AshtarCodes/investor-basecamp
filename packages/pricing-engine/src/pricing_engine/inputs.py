@@ -4,6 +4,8 @@ The caller maps Schwab payloads into the request fields (ADR 0007); these only c
 valuation moment to a New York date or a Remaining life and call the builder.
 """
 
+from datetime import date, datetime
+
 from pricing_engine.clock import years_between
 from pricing_engine.dividends import project_dividends
 from pricing_engine.european import parity_forward
@@ -15,10 +17,15 @@ from pricing_engine.treasury import RateQuote, TreasuryCurves
 PARITY_FORWARD_SOURCE = "parity-forward"
 
 
+def new_york_date(moment: datetime) -> date:
+    return moment.astimezone(NEW_YORK).date()
+
+
 def rate(message: RateMessage, curves: TreasuryCurves) -> RateQuote:
-    """Raises `TreasuryError` when there is no curve and no fallback."""
+    """Raises `TreasuryError` when there is no curve and no fallback. The I/O (Treasury.gov, the
+    disk cache) is the worker's `curves`."""
     return curves.rate(
-        valuation_date=message.valuation.astimezone(NEW_YORK).date(),
+        valuation_date=new_york_date(message.valuation),
         expiry=message.expiry,
         fallback_percent=message.fallback_percent,
     )
@@ -30,7 +37,7 @@ def dividends(message: DividendsMessage) -> DividendsResult:
         div_pay_amount=message.div_pay_amount,
         div_freq=message.div_freq,
         div_yield=message.div_yield,
-        valuation_date=message.valuation.astimezone(NEW_YORK).date(),
+        valuation_date=new_york_date(message.valuation),
         expiry=message.expiry,
     )
     return DividendsResult(

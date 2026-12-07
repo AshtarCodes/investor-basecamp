@@ -30,8 +30,8 @@ function start(root: string): WorkerHost {
   return host
 }
 
-/** The pricing worker for this server process. `root` is the repository root. */
-export function pricingEngine(root: string = process.cwd()): WorkerHost {
-  globalThis.investorBasecampPricingEngine ??= start(root)
+/** The pricing worker for this server process, run from the repository root (the cwd). */
+export function pricingEngine(): WorkerHost {
+  globalThis.investorBasecampPricingEngine ??= start(process.cwd())
   return globalThis.investorBasecampPricingEngine
 }
