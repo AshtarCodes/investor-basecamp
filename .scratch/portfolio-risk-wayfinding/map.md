@@ -10,7 +10,7 @@ A v1 spec at `.scratch/portfolio-risk/spec.md` plus numbered implementation issu
 
 ✅ Done · 🔄 In progress · 🟢 Ready to start · 🙋 Ready, needs you · ⛔ Blocked · ❔ Needs triage · 🚫 Out of scope
 
-Updated 2026-12-07. **Build:** ✅ 4 · 🔄 1 · ⛔ 2. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
+Updated 2026-12-07. **Build:** ✅ 5 · 🔄 1 · ⛔ 1. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
 
 ### Build: the v1 spec's issues
 
@@ -22,13 +22,25 @@ In build order. Spec: [`.scratch/portfolio-risk/spec.md`](../portfolio-risk/spec
 | ✅ | 02 | [Domain schema](../portfolio-risk/issues/02-domain-schema.md) | nothing |
 | ✅ | 03 | [Schwab client, fixtures, and Sync](../portfolio-risk/issues/03-schwab-client-and-sync.md) | nothing |
 | ✅ | 04 | [Market inputs and beta](../portfolio-risk/issues/04-market-inputs-and-beta.md) | nothing |
-| 🔄 | 05 | [Pricing service](../portfolio-risk/issues/05-pricing-service.md) | nothing |
-| ⛔ | 06 | [Promote the UI and remove the prototype](../portfolio-risk/issues/06-promote-the-ui.md) | 05 |
+| ✅ | 05 | [Pricing service](../portfolio-risk/issues/05-pricing-service.md) | nothing |
+| 🔄 | 06 | [Promote the UI and remove the prototype](../portfolio-risk/issues/06-promote-the-ui.md) | nothing |
 | ⛔ | 07 | [End-to-end flow](../portfolio-risk/issues/07-end-to-end-flow.md) | 06 |
 
 ### Decided while you were away
 
 Calls the build made where the spec was unclear. Reverse any of them by telling the next session.
+
+**Pricing service**
+- A 50 Position × 66 Shock list takes about 140 ms (target 1 s).
+- A Simulated Portfolio's NLV is its Cash plus the market value of its priceable Positions, with no Margin Cushion (it has no Snapshot). An Account's NLV and Cushion come from its latest Snapshot.
+- A contract the engine can't model keeps its Mark in NLV, adds nothing to Shock P/L, and is flagged.
+- A Scenario has one IV Shift mode, because its column headers carry one unit. The per-Underlying IV Shift mode setting only shapes new Scenarios.
+- Cash is editable only on Simulated Portfolios; an Account's Cash comes from Sync.
+- Scenario edits: axes are sorted and de-duplicated, SPY moves must be above −100%, at most 200 Shocks.
+- Fixture mode values everything at 2026-10-26 15:00 UTC, the capture date, so fixture options haven't expired.
+- The Shock list still names the worst Shock, as the issue asks, though ADR 0005 leaves "worst" to the agent.
+- Not built: HV20/HV30 in the Inspector (no slice asked for them).
+- Fixture quotes come from different capture days, so the stale rule leaves one fixture IREN put unpriced. Promote the UI aligns the fixture quote times to one session.
 
 **Market inputs and beta**
 - ⚠️ A quote is stale when it is more than 30 minutes older than the newest quote in the same fetch (the market's "as of"), not the wall clock. Options still value at the real current time. Without this, every option was refused after the close and all weekend. A quote with no timestamp is still refused. (Orchestrator's call; built in Pricing service.)
