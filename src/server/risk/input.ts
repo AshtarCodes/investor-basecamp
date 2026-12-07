@@ -1,3 +1,5 @@
+import { IV_SHIFT_MODES } from '#/db/schema/index.ts'
+
 // The server functions' input validators. A server function's input crosses the network, so each
 // field is checked for its type here; the ranges and ownership are the data functions' to check.
 
@@ -70,7 +72,7 @@ export const editScenarioInput = (input: unknown) => {
     ...(f.name !== undefined && { name: text(f, 'name') }),
     ...(f.spyMoves !== undefined && { spyMoves: numbers(f, 'spyMoves') }),
     ...(f.ivShifts !== undefined && { ivShifts: numbers(f, 'ivShifts') }),
-    ...(f.ivShiftMode !== undefined && { ivShiftMode: oneOf(f, 'ivShiftMode', ['absolute', 'proportional']) }),
+    ...(f.ivShiftMode !== undefined && { ivShiftMode: oneOf(f, 'ivShiftMode', IV_SHIFT_MODES) }),
     ...(f.daysForward !== undefined && { daysForward: number(f, 'daysForward') }),
   }
 }

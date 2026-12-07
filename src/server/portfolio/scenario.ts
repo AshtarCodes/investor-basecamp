@@ -129,7 +129,13 @@ export function editScenario(db: Db, userId: string, scenarioId: string, edit: S
   const next = {
     name: edit.name === undefined ? found.name : edit.name.trim(),
     spyMoves: edit.spyMoves === undefined ? found.spyMoves : axis('SPY moves', edit.spyMoves),
-    ivShifts: edit.ivShifts === undefined ? found.ivShifts : axis('IV Shifts', edit.ivShifts),
+    ivShifts:
+      edit.ivShifts !== undefined
+        ? axis('IV Shifts', edit.ivShifts)
+        : // A new mode reads the axis in other units: start that mode's default axis.
+          edit.ivShiftMode !== undefined && edit.ivShiftMode !== found.ivShiftMode
+          ? DEFAULT_IV_SHIFTS[edit.ivShiftMode]
+          : found.ivShifts,
     ivShiftMode: edit.ivShiftMode ?? found.ivShiftMode,
     daysForward: edit.daysForward ?? found.daysForward,
   }
@@ -172,7 +178,7 @@ export function setBetaOverride(
     .run()
 }
 
-/** Clears one Underlying's beta override, so its beta comes from the settings again. */
+/** Clears one Underlying's beta override, so its beta is the stored regression again. */
 export function clearBetaOverride(db: Db, userId: string, scenarioId: string, underlying: string) {
   if (!getScenario(db, userId, scenarioId)) throw new Error(`No Scenario ${scenarioId}`)
   db.delete(scenarioBetaOverride)

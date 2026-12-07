@@ -290,3 +290,25 @@ test('equities are priced at their Mark, and an index at its last price', async 
     NOPE: { ok: false, reason: 'no-quote', message: 'Schwab has no price for "NOPE"' },
   })
 })
+
+test('an option quote with a zero quoteTime is refused as of unknown age', async () => {
+  const { engine } = fakeEngine()
+  const fixture = createFixtureSchwabClient()
+  const schwab = {
+    ...fixture,
+    async quotes(symbols: readonly string[], fields?: Parameters<typeof fixture.quotes>[1]) {
+      const found = await fixture.quotes(symbols, fields)
+      for (const quote of Object.values(found)) if (quote.quote) quote.quote.quoteTime = 0
+      return found
+    },
+  }
+
+  const { options, asOf } = await marketInputs(
+    { schwab, engine },
+    { options: ['IREN  270115C00035000'], equities: [] },
+    new Date('2026-10-23T14:10:00Z'),
+  )
+
+  expect(options['IREN  270115C00035000']).toEqual(expect.objectContaining({ ok: false, reason: 'stale-quote' }))
+  expect(asOf).toBeNull()
+})

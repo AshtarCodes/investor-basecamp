@@ -80,3 +80,13 @@ test('a beta override must be a finite number', () => {
 
   expect(() => setBetaOverride(db, me, scenario.id, 'IREN', Number.POSITIVE_INFINITY)).toThrow(/finite/)
 })
+
+test('switching the IV Shift mode with no new IV Shifts starts the default axis for that mode', () => {
+  const { db, me, scenario } = starter()
+
+  editScenario(db, me, scenario.id, { ivShiftMode: 'proportional' })
+  expect(getScenario(db, me, scenario.id)?.ivShifts).toEqual([-50, -25, 0, 25, 50, 100])
+
+  editScenario(db, me, scenario.id, { ivShiftMode: 'absolute', ivShifts: [0, 15] })
+  expect(getScenario(db, me, scenario.id)?.ivShifts).toEqual([0, 15])
+})

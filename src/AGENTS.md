@@ -18,7 +18,7 @@ Schwab payloads become worker requests in `src/server/market/`, the app's own co
 
 ## Pricing service
 
-`src/server/risk/functions.ts` holds the server functions for every value and edit (spec slice 5), one each, so the ADR 0005 tools can wrap them: each validates its input in `input.ts` and calls a data function in `src/server/portfolio/` or a service function in `service.ts` with the session's user. Keep them thin; the work and its tests live in `service.ts` (the worker and Schwab calls) and `shock-list.ts` (the pure Shock P/L arithmetic). Fixture mode values everything at `FIXTURE_NOW`, the fixture market's own time. Until a route imports `functions.ts`, `knip.json` lists it as an entry; remove that entry then.
+`src/server/risk/functions.ts` holds the server functions for every value and edit (spec slice 5), one each, so the ADR 0005 tools can wrap them: each validates its input in `input.ts` and calls a data function in `src/server/portfolio/`, a service function in `service.ts`, or Sync (`syncAccounts`) with the session's user. Keep them thin; the work and its tests live in `service.ts` (the worker and Schwab calls) and `shock-list.ts` (the pure Shock P/L arithmetic). Fixture mode values everything at `FIXTURE_NOW`, the fixture market's own time. Until a route imports `functions.ts`, `knip.json` lists it as an entry; remove that entry then.
 
 ## Session gate
 

@@ -3,7 +3,7 @@
 // `functions.ts` are thin wrappers over these, so each is tested here with a database, the
 // fixture Schwab client and a worker, real or fake.
 
-import type { position } from '#/db/schema/index.ts'
+import type { IV_SHIFT_MODES, position } from '#/db/schema/index.ts'
 import type { Db } from '#/db/types.ts'
 import { betasForScenario } from '#/server/market/beta.ts'
 import { marketInputs, type MarketInputs } from '#/server/market/inputs.ts'
@@ -29,6 +29,8 @@ import {
   worstShock,
 } from './shock-list.ts'
 
+const NEW_YORK_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' })
+
 export interface RiskDeps {
   db: Db
   schwab: SchwabClient
@@ -50,8 +52,8 @@ interface UnpricedPosition {
   totalCost: number
   hypothetical: boolean
   /**
-   * `unsupported-asset-type` for an asset v1 cannot price, `model-error` when the worker could
-   * not price the contract, else `marketInputs`' refusal (`stale-quote`, `no-quote`, ...).
+   * `unsupported-asset-type` for an asset v1 cannot price, else `marketInputs`' refusal
+   * (`stale-quote`, `no-quote`, ...).
    */
   reason: string
   message: string
@@ -182,6 +184,9 @@ function pnlPercent(pnl: number, totalCost: number) {
   return totalCost === 0 ? null : (100 * pnl) / Math.abs(totalCost)
 }
 
+/** The flag on a Position whose contract the worker cannot model: it adds no Shock P/L. */
+const MODEL_ERROR = 'model-error'
+
 function ownedPortfolio(deps: RiskDeps, userId: string, portfolioId: string) {
   const found = getPortfolio(deps.db, userId, portfolioId)
   if (!found) throw new Error(`No Portfolio ${portfolioId}`)
@@ -270,16 +275,11 @@ export async function portfolioValues(
   const portfolio = ownedPortfolio(deps, userId, portfolioId)
   const book = await bookAt(deps, portfolio, now)
 
-  const unpriced = [...book.unpriced]
   const values: PositionValue[] = []
   // The host queues requests; issuing them together keeps the worker busy back to back.
   const priced = await Promise.all(book.priced.map((p) => priceAtMark(deps.engine, p)))
   for (const [index, p] of book.priced.entries()) {
     const answer = priced[index]
-    if ('error' in answer) {
-      unpriced.push(unpricedOf(p.row, 'model-error', answer.error))
-      continue
-    }
     const marketValue = marketValueOf(p)
     const pnl = marketValue - p.row.totalCost
     values.push({
@@ -296,8 +296,8 @@ export async function portfolioValues(
       marketValue,
       pnl,
       pnlPercent: pnlPercent(pnl, p.row.totalCost),
-      warnings: p.warnings,
       ...answer,
+      warnings: [...p.warnings, ...answer.warnings],
     })
   }
 
@@ -334,22 +334,27 @@ export async function portfolioValues(
         positions,
       }
     }),
-    unpriced,
+    unpriced: book.unpriced,
   }
 }
 
-/** An option's Mark-implied IV and Greeks from the worker; an equity has none. */
+/**
+ * An option's Mark-implied IV and Greeks from the worker; an equity has none. A contract the
+ * worker cannot model keeps its Mark and market value, with no Greeks, flagged `model-error`.
+ */
 async function priceAtMark(
   engine: PricingEngine,
   p: BookPosition,
-): Promise<{ iv: number | null; greeks: Greeks | null; flags: string[] } | { error: string }> {
-  if (!p.request) return { iv: null, greeks: null, flags: [] }
+): Promise<{ iv: number | null; greeks: Greeks | null; flags: string[]; warnings: string[] }> {
+  if (!p.request) return { iv: null, greeks: null, flags: [], warnings: [] }
   try {
     const result = await engine.request('price', { ...p.request, greeks: true })
-    return { iv: result.iv?.value ?? null, greeks: result.greeks, flags: result.flags }
+    return { iv: result.iv?.value ?? null, greeks: result.greeks, flags: result.flags, warnings: [] }
   } catch (error) {
-    // The contract's own fault (an unsupported root): that Position alone is unpriced.
-    if (error instanceof PricingError && error.code === 'model_error') return { error: error.message }
+    // The contract's own fault (an unsupported root): that Position alone has no Greeks.
+    if (error instanceof PricingError && error.code === 'model_error') {
+      return { iv: null, greeks: null, flags: [MODEL_ERROR], warnings: [error.message] }
+    }
     throw error
   }
 }
@@ -383,7 +388,7 @@ export interface ShockList {
     name: string
     spyMoves: number[]
     ivShifts: number[]
-    ivShiftMode: 'absolute' | 'proportional'
+    ivShiftMode: (typeof IV_SHIFT_MODES)[number]
     daysForward: number
     /** The Portfolio that owns the Scenario, whose settings it runs with. */
     portfolioId: string
@@ -462,7 +467,10 @@ async function shockListOn(
   const symbols = [...new Set(book.priced.map((p) => p.underlying))]
   const resolved = await betasForScenario(deps.db, userId, deps.schwab, scenario.id, symbols, now)
   const betas = Object.fromEntries(symbols.map((s) => [s, resolved[s].beta]))
-  const { value: pnlBaseline } = resolveSetting(deps.db, userId, 'pnlBaseline', { portfolioId: portfolio.id })
+  // Compare runs a Scenario on another Portfolio with its owner's settings (ticket 07).
+  const { value: pnlBaseline } = resolveSetting(deps.db, userId, 'pnlBaseline', {
+    portfolioId: scenario.portfolioId,
+  })
   const grid = {
     spyMoves: scenario.spyMoves,
     ivShifts: scenario.ivShifts,
@@ -475,6 +483,9 @@ async function shockListOn(
   const key = `${userId}|${portfolio.id}|${scenario.id}`
   const fingerprint = JSON.stringify({
     asOf: book.inputs.asOf,
+    // A day's Remaining life is not the next day's, even on unchanged market data.
+    valuationDate: NEW_YORK_DATE.format(now),
+    name: scenario.name,
     grid,
     betas,
     pnlBaseline,
@@ -500,14 +511,9 @@ async function shockListOn(
     : { contracts: [] }
   const byInstrument = Object.fromEntries(contracts.map((c, i) => [c.instrument, batch.contracts[i]]))
 
-  const unpriced = [...book.unpriced]
   const positions: ShockListPosition[] = []
   for (const p of book.priced) {
     const answer = byInstrument[p.instrument]
-    if (answer && !answer.ok) {
-      unpriced.push(unpricedOf(p.row, 'model-error', answer.error.message))
-      continue
-    }
     positions.push({
       id: p.id,
       instrument: p.instrument,
@@ -520,7 +526,8 @@ async function shockListOn(
       price: p.price,
       marketValue: marketValueOf(p),
       iv: answer?.ok ? answer.iv.value : null,
-      flags: answer?.ok ? answer.flags : [],
+      // A contract the worker cannot model keeps its market value but adds no Shock P/L.
+      flags: answer === undefined ? [] : answer.ok ? answer.flags : [MODEL_ERROR],
     })
   }
 
@@ -550,7 +557,7 @@ async function shockListOn(
       ]),
     ),
     positions,
-    unpriced,
+    unpriced: book.unpriced,
     shocks,
     worst: worstShock(shocks),
   }
@@ -572,7 +579,7 @@ export interface Comparison {
 }
 
 /**
- * One Scenario, with its owner's settings, on two of the user's Portfolios, and the difference
+ * One Scenario of either Portfolio, with its owner's settings, on both, and the difference
  * (second minus first). Each side is judged against its own Loss Thresholds and NLV.
  */
 export async function compare(
@@ -586,6 +593,9 @@ export async function compare(
   const portfolio = ownedPortfolio(deps, userId, portfolioId)
   const other = ownedPortfolio(deps, userId, otherId)
   const scenario = ownedScenario(deps, userId, scenarioId)
+  if (scenario.portfolioId !== portfolio.id && scenario.portfolioId !== other.id) {
+    throw new Error(`Scenario ${scenarioId} is not a Scenario of either Portfolio`)
+  }
   const first = await shockListOn(deps, userId, portfolio, scenario, now)
   const second = await shockListOn(deps, userId, other, scenario, now)
   return {
@@ -611,10 +621,7 @@ export async function addTradeAtMark(
   portfolioId: string,
   trade: { instrument: string; quantity: number; totalCost?: number },
 ) {
-  const portfolio = ownedPortfolio(deps, userId, portfolioId)
-  if (portfolio.kind !== 'simulated') {
-    throw new Error("A Hypothetical Trade exists only in a Simulated Portfolio; an Account's holdings come from Schwab")
-  }
+  ownedPortfolio(deps, userId, portfolioId)
   const instrument = trade.instrument.trim().toUpperCase()
   const occ = parseOcc(instrument)
   const quotes = await deps.schwab.quotes([instrument], occ ? ['quote', 'reference'] : ['quote'])

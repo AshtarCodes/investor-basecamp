@@ -181,7 +181,7 @@ function readOption(
   if (mark == null || underlyingPrice == null) {
     return refuse('no-quote', `Schwab's quote for ${JSON.stringify(symbol)} has no mark or underlyingPrice`)
   }
-  if (quoteTime == null) {
+  if (quoteTime == null || quoteTime <= 0) {
     return refuse('stale-quote', "Schwab gave no quoteTime, so the quote's age is unknown")
   }
   // `newest` is set: this quote has a quoteTime.

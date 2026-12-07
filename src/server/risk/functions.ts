@@ -25,8 +25,8 @@ function deps(): risk.RiskDeps {
 }
 
 /** The valuation instant: the wall clock, or the fixture market's own "now" in fixture mode. */
-function now(schwab = marketDataClient()) {
-  return schwab.mode === 'fixture' ? FIXTURE_NOW : new Date()
+function now() {
+  return marketDataClient().mode === 'fixture' ? FIXTURE_NOW : new Date()
 }
 
 // ---------------------------------------------------------------------------------------------

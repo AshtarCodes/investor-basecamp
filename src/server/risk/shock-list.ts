@@ -4,6 +4,7 @@
 // Move clamped at -99%, quantity times multiplier, measured from current market value, equities
 // linear, and the Loss Threshold and margin-call checks.
 
+import type { IV_SHIFT_MODES } from '#/db/schema/index.ts'
 import type { BatchMessage, FailedContract, PricedContract, PriceRequest } from '#/server/pricing/protocol.gen.ts'
 
 /** A Beta-weighted Move is never below this, in percent: a price cannot fall below zero. */
@@ -14,7 +15,11 @@ interface ScenarioGrid {
   spyMoves: readonly number[]
   /** Vol points (absolute) or percent of each contract's IV (proportional). */
   ivShifts: readonly number[]
-  ivShiftMode: 'absolute' | 'proportional'
+  /**
+   * One mode for the whole grid, the Scenario's own: its IV Shift column headers carry one unit.
+   * The per-Underlying `ivShiftMode` setting only picks a new Scenario's mode.
+   */
+  ivShiftMode: (typeof IV_SHIFT_MODES)[number]
   /** Calendar days. */
   daysForward: number
 }
@@ -128,8 +133,8 @@ export function assembleShocks({
   marginCallLevel: number | null
   lossThresholds: readonly Threshold[]
 }): ShockResult[] {
-  const portfolioLimit = lossThresholds.find((t) => t.underlying === null)
-  const portfolioDollars = portfolioLimit && thresholdDollars(portfolioLimit, nlv)
+  const portfolioThreshold = lossThresholds.find((t) => t.underlying === null)
+  const portfolioDollars = portfolioThreshold && thresholdDollars(portfolioThreshold, nlv)
   const underlyingDollars = new Map(
     lossThresholds.flatMap((t) => (t.underlying === null ? [] : [[t.underlying, thresholdDollars(t, nlv)] as const])),
   )

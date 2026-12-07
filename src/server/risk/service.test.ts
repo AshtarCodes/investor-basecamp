@@ -2,9 +2,10 @@ import { expect, test } from 'vitest'
 
 import type { PricingEngine } from '#/server/pricing/engine.ts'
 import type { BatchResult, PriceResult } from '#/server/pricing/protocol.gen.ts'
-import type { WorkerResults } from '#/server/pricing/worker-host.ts'
+import { PricingError, type WorkerResults } from '#/server/pricing/worker-host.ts'
 import { copyPortfolio, getPortfolio, listPortfolios } from '#/server/portfolio/portfolio.ts'
-import { listScenarios } from '#/server/portfolio/scenario.ts'
+import { editScenario, listScenarios } from '#/server/portfolio/scenario.ts'
+import { setSetting } from '#/server/portfolio/settings.ts'
 import { createFixtureSchwabClient } from '#/server/schwab/fixture.ts'
 import { syncAccounts } from '#/server/schwab/sync.ts'
 
@@ -43,7 +44,19 @@ function contractsOf(body: unknown): { request: unknown; shocks: number }[] {
   }))
 }
 
-function fakeEngine() {
+/** A request body's contract strike. */
+function strikeOf(request: unknown): number | undefined {
+  if (typeof request === 'object' && request !== null && 'contract' in request) {
+    const { contract } = request
+    if (typeof contract === 'object' && contract !== null && 'strike' in contract && typeof contract.strike === 'number') {
+      return contract.strike
+    }
+  }
+  return undefined
+}
+
+/** `failStrike`: a contract at this strike is one the worker cannot model. */
+function fakeEngine({ failStrike }: { failStrike?: number } = {}) {
   const asked = { price: 0, batch: 0 }
   const engine: PricingEngine = {
     async request(type, body) {
@@ -53,6 +66,7 @@ function fakeEngine() {
         forward: { value: 772.3, from: 'parity-forward' },
         get price(): PriceResult {
           asked.price++
+          if (strikeOf(body) === failStrike) throw new PricingError('model_error', 'no model for this root')
           return {
             price: markOf(body),
             iv: { value: 0.95, reason: null, residual: null },
@@ -76,13 +90,17 @@ function fakeEngine() {
         get batch(): BatchResult {
           asked.batch++
           return {
-            contracts: contractsOf(body).map((c) => ({
-              ok: true,
-              iv: { value: 0.95, reason: null, residual: null },
-              flags: [],
-              prices: Array.from({ length: c.shocks }, () => markOf(c.request)),
-              shock_flags: [],
-            })),
+            contracts: contractsOf(body).map((c) =>
+              strikeOf(c.request) === failStrike
+                ? { ok: false, error: { code: 'model_error', message: 'no model for this root' } }
+                : {
+                    ok: true,
+                    iv: { value: 0.95, reason: null, residual: null },
+                    flags: [],
+                    prices: Array.from({ length: c.shocks }, () => markOf(c.request)),
+                    shock_flags: [],
+                  },
+            ),
           }
         },
       }
@@ -92,14 +110,14 @@ function fakeEngine() {
   return { engine, asked }
 }
 
-async function synced() {
+async function synced(engineOptions: { failStrike?: number } = {}) {
   const db = createTestDb()
   const me = seedUser(db, 'me')
   const schwab = createFixtureSchwabClient()
   await syncAccounts(db, me, schwab, NOW)
   const [first, second] = listPortfolios(db, me)
   if (!first || !second) throw new Error('Sync made no Accounts')
-  const { engine, asked } = fakeEngine()
+  const { engine, asked } = fakeEngine(engineOptions)
   const deps = { db, schwab, engine, shockListCache: createShockListCache() }
   return { db, me, deps, asked, first, second }
 }
@@ -207,6 +225,41 @@ test("a Scenario runs only on its own Portfolio's Shock list, and only for its o
   await expect(compare(deps, other, first.id, second.id, scenario.id, NOW)).rejects.toThrow(/No/)
 })
 
+test("Compare runs one of the two Portfolios' Scenarios with its owner's settings on both", async () => {
+  const { db, me, deps, first, second } = await synced()
+  const copy = copyPortfolio(db, me, first.id, { name: 'Hedge' })
+  const [owned] = listScenarios(db, me, first.id)
+  const [elsewhere] = listScenarios(db, me, second.id)
+  setSetting(db, me, 'pnlBaseline', 'total-cost', { scope: 'portfolio', portfolioId: first.id })
+
+  const result = await compare(deps, me, second.id, first.id, owned.id, NOW)
+
+  expect(result.settingsFrom).toBe(first.id)
+  expect(result.first.pnlBaseline).toBe('total-cost')
+  expect(result.second.pnlBaseline).toBe('total-cost')
+  await expect(compare(deps, me, first.id, copy.id, elsewhere.id, NOW)).rejects.toThrow(
+    /not a Scenario of either/,
+  )
+})
+
+test('a contract the worker cannot model keeps its market value, adds no Shock P/L, and is flagged', async () => {
+  // The Jan 2027 35 call is the one the worker cannot model.
+  const { db, me, deps, first } = await synced({ failStrike: 35 })
+  const copy = copyPortfolio(db, me, first.id, { name: 'Hedge' })
+  const [scenario] = listScenarios(db, me, copy.id)
+
+  const values = await portfolioValues(deps, me, copy.id, NOW)
+  const list = await shockList(deps, me, copy.id, scenario.id, NOW)
+
+  const call = values.underlyings[0].positions.find((p) => p.instrument === 'IREN  270115C00035000')
+  expect(call).toEqual(expect.objectContaining({ marketValue: 1694, greeks: null, flags: ['model-error'] }))
+  expect(values.nlv).toBeCloseTo(412.66 + 9065.035 + 9894.43 + 1694 - 2850, 6)
+  expect(list.nlv).toBe(values.nlv)
+  const listed = list.positions.find((p) => p.instrument === 'IREN  270115C00035000')!
+  expect(listed.flags).toEqual(['model-error'])
+  expect(list.shocks.every((s) => !(listed.id in s.byPosition))).toBe(true)
+})
+
 test('a Shock list is priced once per Portfolio, Scenario and market data, until its inputs change', async () => {
   const { db, me, deps, asked, first } = await synced()
   const copy = copyPortfolio(db, me, first.id, { name: 'Hedge' })
@@ -221,6 +274,12 @@ test('a Shock list is priced once per Portfolio, Scenario and market data, until
   const after = await shockList(deps, me, copy.id, scenario.id, NOW)
   expect(asked.batch).toBe(2)
   expect(after.positions).toHaveLength(before.positions.length + 1)
+
+  // A rename shows, and a new New York day prices again even on the same market data.
+  editScenario(db, me, scenario.id, { name: 'Crash' })
+  expect((await shockList(deps, me, copy.id, scenario.id, NOW)).scenario.name).toBe('Crash')
+  await shockList(deps, me, copy.id, scenario.id, new Date('2026-10-24T14:10:00Z'))
+  expect(asked.batch).toBe(4)
 })
 
 test("a Hypothetical Trade is added at its Mark, so its P/L starts at zero, and never to an Account", async () => {
