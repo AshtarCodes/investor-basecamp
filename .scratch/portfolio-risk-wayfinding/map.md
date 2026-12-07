@@ -10,7 +10,7 @@ A v1 spec at `.scratch/portfolio-risk/spec.md` plus numbered implementation issu
 
 ✅ Done · 🔄 In progress · 🟢 Ready to start · 🙋 Ready, needs you · ⛔ Blocked · ❔ Needs triage · 🚫 Out of scope
 
-Updated 2026-12-07. **Build:** ✅ 2 · 🔄 1 · ⛔ 4. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
+Updated 2026-12-07. **Build:** ✅ 3 · 🔄 1 · ⛔ 3. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
 
 ### Build: the v1 spec's issues
 
@@ -20,8 +20,8 @@ In build order. Spec: [`.scratch/portfolio-risk/spec.md`](../portfolio-risk/spec
 | :-: | :-: | --- | --- |
 | ✅ | 01 | [Engine host in the server](../portfolio-risk/issues/01-engine-host-in-the-server.md) | nothing |
 | ✅ | 02 | [Domain schema](../portfolio-risk/issues/02-domain-schema.md) | nothing |
-| 🔄 | 03 | [Schwab client, fixtures, and Sync](../portfolio-risk/issues/03-schwab-client-and-sync.md) | nothing |
-| ⛔ | 04 | [Market inputs and beta](../portfolio-risk/issues/04-market-inputs-and-beta.md) | 03 |
+| ✅ | 03 | [Schwab client, fixtures, and Sync](../portfolio-risk/issues/03-schwab-client-and-sync.md) | nothing |
+| 🔄 | 04 | [Market inputs and beta](../portfolio-risk/issues/04-market-inputs-and-beta.md) | nothing |
 | ⛔ | 05 | [Pricing service](../portfolio-risk/issues/05-pricing-service.md) | 04 |
 | ⛔ | 06 | [Promote the UI and remove the prototype](../portfolio-risk/issues/06-promote-the-ui.md) | 05 |
 | ⛔ | 07 | [End-to-end flow](../portfolio-risk/issues/07-end-to-end-flow.md) | 06 |
@@ -29,6 +29,15 @@ In build order. Spec: [`.scratch/portfolio-risk/spec.md`](../portfolio-risk/spec
 ### Decided while you were away
 
 Calls the build made where the spec was unclear. Reverse any of them by telling the next session.
+
+**Schwab client, fixtures, and Sync**
+- The fixture book is invented: two fake Accounts holding IREN, SPY, SATA and XSP. Only public market data (quotes, chains, price history) comes from your captures. Checked: none of your account numbers, hashes, quantities or cost bases appear.
+- ⚠️ The expired-token fixture isn't a real recording, because no 401 was ever captured. It uses Schwab's documented error body. ADR 0006 wants recorded fixtures, so capture a real one sometime.
+- `NODE_ENV=production` (i.e. `pnpm start`) always uses live Schwab, per ADR 0006. Dev defaults to fixtures.
+- An option's multiplier comes from its quote, falling back to 100. Index options keep Schwab's Underlying symbol (`$XSP`).
+- A new Account is named `Schwab …123` (last 3 digits); the full account number is never stored. Rename comes later.
+- Accounts Schwab stops returning are left alone, not deleted.
+- Margin Cushion is null when Cash isn't negative, and goes negative below the maintenance requirement.
 
 **Engine host in the server**
 - The worker kills and restarts a request that hangs past 120 s (and waits 120 s for its ready line). The issue only covered a dead worker.
