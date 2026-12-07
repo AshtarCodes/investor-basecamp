@@ -34,7 +34,7 @@ The stock, ETF, or index that a Position's value depends on. An equity Position'
 One option Position considered as part of a multi-option structure on the same Underlying.
 
 **Hypothetical Trade**:
-A Position you don't actually hold. It exists only inside a Simulated Portfolio.
+A Position you don't actually hold. It exists only inside a Simulated Portfolio, whose Cash pays its Total Cost when it is added and gets it back when it is removed.
 _Avoid_: What-if position, overlay
 
 ## Risk

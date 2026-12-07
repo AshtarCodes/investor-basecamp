@@ -181,17 +181,48 @@ test("a borrowing Account's Margin Cushion and margin-call level come from its S
   )
 })
 
-test("a Simulated Portfolio's NLV is its Cash plus its priced Positions' market value", async () => {
+test("a Simulated Portfolio's NLV is its Cash, its priced Positions' market value, and its unpriced ones at Total Cost", async () => {
   const { db, me, deps, first } = await synced()
   const copy = copyPortfolio(db, me, first.id, { name: 'Hedge' })
+  const [scenario] = listScenarios(db, me, copy.id)
 
   const values = await portfolioValues(deps, me, copy.id, NOW)
+  const list = await shockList(deps, me, copy.id, scenario.id, NOW)
 
-  // 412.66 Cash + IREN 9,065.035 + SPY 9,894.43 + 1,694 − 2,850; SWVXX is unpriced and left out.
-  expect(values.nlv).toBeCloseTo(412.66 + 9065.035 + 9894.43 + 1694 - 2850, 6)
+  // 412.66 Cash + IREN 9,065.035 + SPY 9,894.43 + 1,694 − 2,850, and SWVXX at its 1,250.37 Total
+  // Cost: a fresh copy is worth what its Account is, 19,466.50, to the cent.
+  expect(values.nlv).toBeCloseTo(19_466.495, 6)
   expect(values.nlvFrom).toBe('cash-plus-market-value')
   expect(values.marginCushion).toBeNull()
-  expect(values.unpriced.map((p) => p.instrument)).toEqual(['SWVXX'])
+  expect(values.unpriced).toEqual([
+    expect.objectContaining({ instrument: 'SWVXX', totalCost: 1250.37, nlvAtTotalCost: true }),
+  ])
+  // It still adds no Shock P/L.
+  expect(list.nlv).toBe(values.nlv)
+  const swvxx = values.unpriced[0]
+  expect(list.shocks.every((s) => !(swvxx.id in s.byPosition))).toBe(true)
+})
+
+test("an Account's unpriced Positions are in its Snapshot NLV already, not counted again", async () => {
+  const { me, deps, first } = await synced()
+
+  const values = await portfolioValues(deps, me, first.id, NOW)
+
+  expect(values.nlv).toBe(19_466.5)
+  expect(values.unpriced).toEqual([expect.objectContaining({ instrument: 'SWVXX', nlvAtTotalCost: false })])
+})
+
+test("a Hypothetical Trade at its Mark is paid from Cash, so the Simulated Portfolio's NLV holds", async () => {
+  const { db, me, deps, first } = await synced()
+  const copy = copyPortfolio(db, me, first.id, { name: 'Hedge' })
+  const before = await portfolioValues(deps, me, copy.id, NOW)
+
+  const put = await addTradeAtMark(deps, me, copy.id, { instrument: 'IREN  270115P00025000', quantity: 10 })
+  const after = await portfolioValues(deps, me, copy.id, NOW)
+
+  expect(after.cash).toBeCloseTo(412.66 - put.totalCost, 6)
+  expect(after.nlv).toBeCloseTo(before.nlv, 6)
+  expect(after.marketValue).toBeCloseTo(before.marketValue + put.totalCost, 6)
 })
 
 test('equities move linearly with their Beta-weighted Move under every Shock', async () => {
@@ -254,7 +285,8 @@ test('a contract the worker cannot model keeps its market value, adds no Shock P
 
   const call = values.underlyings[0].positions.find((p) => p.instrument === 'IREN  270115C00035000')
   expect(call).toEqual(expect.objectContaining({ marketValue: 1694, greeks: null, flags: ['model-error'] }))
-  expect(values.nlv).toBeCloseTo(412.66 + 9065.035 + 9894.43 + 1694 - 2850, 6)
+  // It is still in NLV, at its 1,694 market value; SWVXX is in at its 1,250.37 Total Cost.
+  expect(values.nlv).toBeCloseTo(412.66 + 9065.035 + 9894.43 + 1694 - 2850 + 1250.37, 6)
   expect(list.nlv).toBe(values.nlv)
   const listed = list.positions.find((p) => p.instrument === 'IREN  270115C00035000')!
   expect(listed.flags).toEqual(['model-error'])

@@ -41,7 +41,10 @@ export interface RiskDeps {
 type PositionRow = typeof position.$inferSelect
 type Portfolio = NonNullable<ReturnType<typeof getPortfolio>>
 
-/** A Position the service could not price this time, and why. It adds nothing to any value. */
+/**
+ * A Position the service could not price this time, and why. It adds no market value, P/L or
+ * Shock P/L; a Simulated Portfolio's NLV counts it at its Total Cost (`nlvAtTotalCost`).
+ */
 interface UnpricedPosition {
   id: string
   instrument: string
@@ -57,6 +60,11 @@ interface UnpricedPosition {
    */
   reason: string
   message: string
+  /**
+   * True when NLV counts it at its Total Cost: in a Simulated Portfolio, so a fresh copy is worth
+   * what its Account is. An Account's Snapshot NLV already holds it at Schwab's value.
+   */
+  nlvAtTotalCost: boolean
 }
 
 /** A Loss Threshold with its dollar amount: a percent one is a percent of NLV. */
@@ -88,20 +96,24 @@ async function bookAt(deps: RiskDeps, portfolio: Portfolio, now: Date) {
     now,
   )
 
+  const snapshot = portfolio.latestSnapshot
+  // An Account's NLV is Schwab's, from its latest Snapshot, which already holds what v1 cannot
+  // price. A Simulated Portfolio has none, so it is its Cash plus the market value of what can be
+  // priced, plus the rest at Total Cost: a fresh copy is then worth what its Account is.
+  const fromSnapshot = portfolio.kind === 'account' && snapshot !== undefined
+
   const priced: BookPosition[] = []
   const unpriced: UnpricedPosition[] = []
   for (const row of portfolio.positions) {
     const read = readPosition(row, inputs)
-    if ('reason' in read) unpriced.push(unpricedOf(row, read.reason, read.message))
+    if ('reason' in read) unpriced.push(unpricedOf(row, read.reason, read.message, !fromSnapshot))
     else priced.push(read)
   }
 
-  const snapshot = portfolio.latestSnapshot
   const marketValue = sum(priced.map(marketValueOf))
-  // An Account's NLV is Schwab's, from its latest Snapshot; a Simulated Portfolio has none, so it
-  // is its Cash plus the market value of what can be priced.
-  const fromSnapshot = portfolio.kind === 'account' && snapshot !== undefined
-  const nlv = fromSnapshot ? snapshot.netLiquidationValue : portfolio.cash + marketValue
+  const nlv = fromSnapshot
+    ? snapshot.netLiquidationValue
+    : portfolio.cash + marketValue + sum(unpriced.map((p) => p.totalCost))
   const cushion = fromSnapshot
     ? marginCushion({
         netLiquidationValue: snapshot.netLiquidationValue,
@@ -153,11 +165,11 @@ function readPosition(row: PositionRow, inputs: MarketInputs): BookPosition | { 
   }
   return {
     reason: 'unsupported-asset-type',
-    message: `v1 cannot price a ${row.schwabAssetType ?? 'Position of this type'}, so it is left out of every value`,
+    message: `v1 cannot price a ${row.schwabAssetType ?? 'Position of this type'}, so it adds no market value, P/L or Shock P/L`,
   }
 }
 
-function unpricedOf(row: PositionRow, reason: string, message: string): UnpricedPosition {
+function unpricedOf(row: PositionRow, reason: string, message: string, nlvAtTotalCost: boolean): UnpricedPosition {
   return {
     id: row.id,
     instrument: row.instrument,
@@ -168,6 +180,7 @@ function unpricedOf(row: PositionRow, reason: string, message: string): Unpriced
     hypothetical: row.hypothetical,
     reason,
     message,
+    nlvAtTotalCost,
   }
 }
 

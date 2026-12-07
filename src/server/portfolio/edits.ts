@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 
 import { lossThreshold, portfolio, position } from '#/db/schema/index.ts'
 import type { Db } from '#/db/types.ts'
@@ -84,7 +84,11 @@ interface NewTrade {
   totalCost: number
 }
 
-/** Adds a Hypothetical Trade to a Simulated Portfolio. An Account never holds one. */
+/**
+ * Adds a Hypothetical Trade to a Simulated Portfolio and pays for it: Cash falls by its signed
+ * Total Cost (a sale's credit raises it), so a trade at its Mark leaves NLV where it was. An
+ * Account never holds one.
+ */
 export function addHypotheticalTrade(db: Db, userId: string, portfolioId: string, trade: NewTrade) {
   simulatedPortfolio(db, userId, portfolioId, 'A Hypothetical Trade exists')
   if (!Number.isFinite(trade.quantity) || trade.quantity === 0) {
@@ -93,26 +97,43 @@ export function addHypotheticalTrade(db: Db, userId: string, portfolioId: string
   if (!Number.isFinite(trade.totalCost) || !(Number.isFinite(trade.multiplier) && trade.multiplier > 0)) {
     throw new Error("A Hypothetical Trade's Total Cost and multiplier must be finite")
   }
-  return db
-    .insert(position)
-    .values({ ...trade, userId, portfolioId, schwabAssetType: null, hypothetical: true })
-    .returning()
-    .get()
+  return db.transaction((tx) => {
+    const added = tx
+      .insert(position)
+      .values({ ...trade, userId, portfolioId, schwabAssetType: null, hypothetical: true })
+      .returning()
+      .get()
+    moveCash(tx, portfolioId, -trade.totalCost)
+    return added
+  })
 }
 
-/** Removes a Hypothetical Trade from its Simulated Portfolio. A synced or copied holding stays. */
+/**
+ * Removes a Hypothetical Trade from its Simulated Portfolio and refunds its Total Cost to Cash.
+ * A synced or copied holding stays.
+ */
 export function removeHypotheticalTrade(db: Db, userId: string, portfolioId: string, positionId: string) {
   ownedPortfolio(db, userId, portfolioId)
-  const removed = db
-    .delete(position)
-    .where(
-      and(
-        eq(position.portfolioId, portfolioId),
-        eq(position.id, positionId),
-        eq(position.hypothetical, true),
-      ),
-    )
-    .returning({ id: position.id })
-    .all()
-  if (!removed.length) throw new Error(`No Hypothetical Trade ${positionId} in Portfolio ${portfolioId}`)
+  db.transaction((tx) => {
+    const removed = tx
+      .delete(position)
+      .where(
+        and(
+          eq(position.portfolioId, portfolioId),
+          eq(position.id, positionId),
+          eq(position.hypothetical, true),
+        ),
+      )
+      .returning({ totalCost: position.totalCost })
+      .get()
+    if (!removed) throw new Error(`No Hypothetical Trade ${positionId} in Portfolio ${portfolioId}`)
+    moveCash(tx, portfolioId, removed.totalCost)
+  })
+}
+
+function moveCash(db: Db, portfolioId: string, by: number) {
+  db.update(portfolio)
+    .set({ cash: sql`${portfolio.cash} + ${by}` })
+    .where(eq(portfolio.id, portfolioId))
+    .run()
 }

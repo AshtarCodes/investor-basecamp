@@ -30,7 +30,8 @@ export interface RailPortfolio {
   marginCushion: number | null
   marginCallLevel: number | null
   underlyings: RailUnderlying[]
-  unpriced: { id: string; instrument: string; message: string }[]
+  /** `nlvAtTotalCost`: a Simulated Portfolio's NLV counts it at its Total Cost. */
+  unpriced: { id: string; instrument: string; message: string; totalCost: number; nlvAtTotalCost: boolean }[]
 }
 
 interface RailProps {
@@ -211,6 +212,8 @@ function FullRail({
           <div>
             {editingCash ? (
               <Input
+                // A Hypothetical Trade moves Cash: show the new amount when it changes.
+                key={portfolio.cash}
                 className="h-8"
                 type="number"
                 defaultValue={portfolio.cash}
@@ -267,6 +270,7 @@ function FullRail({
         {portfolio.unpriced.map((position) => (
           <div key={position.id} title={position.message} className="px-3 py-2 text-xs text-muted-foreground">
             {instrumentLabel(position.instrument)} · unpriced
+            {position.nlvAtTotalCost ? ` · in NLV at cost ${usd(position.totalCost)}` : ''}
           </div>
         ))}
       </nav>
