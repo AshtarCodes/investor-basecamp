@@ -9,3 +9,11 @@ export function createTestDb() {
   migrate(db, { migrationsFolder: 'drizzle' })
   return db
 }
+
+/** Inserts a Better Auth user, so rows that user owns satisfy their foreign key. */
+export function seedUser(db: ReturnType<typeof createTestDb>, id: string) {
+  db.insert(schema.user)
+    .values({ id, name: id, email: `${id}@example.com` })
+    .run()
+  return id
+}

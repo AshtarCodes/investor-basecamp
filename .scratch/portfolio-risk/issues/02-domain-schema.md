@@ -1,6 +1,6 @@
 # Domain schema
 
-Status: ready-for-agent
+Status: done
 Blocked by: none
 
 ## What
