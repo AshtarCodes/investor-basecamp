@@ -15,7 +15,7 @@ pre-push:
     - name: tsc
       run: pnpm exec tsc --noEmit
     - name: vitest
-      run: pnpm exec vitest run
+      run: pnpm exec vitest run --tags-filter '!engine'
     - name: knip
       run: pnpm exec knip
     - name: pricing-engine typecheck

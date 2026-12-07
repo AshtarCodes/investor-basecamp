@@ -83,6 +83,42 @@
       "title": "CrossCheck",
       "type": "object"
     },
+    "DividendsResult": {
+      "additionalProperties": false,
+      "description": "The rule that projected the dividends, and the dividends. `rolled_forward` is set when\nSchwab's next ex-date was already past, so the schedule starts at a later quarter.",
+      "properties": {
+        "dividends": {
+          "items": {
+            "$ref": "#/$defs/CashDividend"
+          },
+          "title": "Dividends",
+          "type": "array"
+        },
+        "rolled_forward": {
+          "title": "Rolled Forward",
+          "type": "boolean"
+        },
+        "rule": {
+          "enum": [
+            "quarterly-from-next-ex-date",
+            "none",
+            "none-before-expiry",
+            "needs-continuous-yield",
+            "unsupported-frequency",
+            "missing-ex-date"
+          ],
+          "title": "Rule",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "dividends",
+        "rolled_forward"
+      ],
+      "title": "DividendsResult",
+      "type": "object"
+    },
     "FailedContract": {
       "additionalProperties": false,
       "properties": {
@@ -97,6 +133,7 @@
         }
       },
       "required": [
+        "ok",
         "error"
       ],
       "title": "FailedContract",
@@ -132,6 +169,7 @@
       },
       "required": [
         "id",
+        "ok",
         "error"
       ],
       "title": "Failure",
@@ -217,7 +255,9 @@
         }
       },
       "required": [
-        "value"
+        "value",
+        "reason",
+        "residual"
       ],
       "title": "ImpliedVolatility",
       "type": "object"
@@ -360,6 +400,7 @@
         }
       },
       "required": [
+        "ok",
         "iv",
         "flags",
         "prices",
@@ -424,6 +465,41 @@
       "title": "PricedInputs",
       "type": "object"
     },
+    "RateQuote": {
+      "additionalProperties": false,
+      "description": "A continuous rate as a decimal, with its source. `curve_date` is null for the fallback.",
+      "properties": {
+        "curveDate": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Curvedate"
+        },
+        "from": {
+          "minLength": 1,
+          "title": "From",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "from",
+        "curveDate"
+      ],
+      "title": "RateQuote",
+      "type": "object"
+    },
     "Ready": {
       "additionalProperties": false,
       "description": "The first line on stdout, printed once the worker can price without further start-up cost.",
@@ -450,8 +526,10 @@
         }
       },
       "required": [
+        "type",
         "pid",
-        "workers"
+        "workers",
+        "protocol"
       ],
       "title": "Ready",
       "type": "object"
@@ -508,6 +586,7 @@
     },
     "Success": {
       "additionalProperties": false,
+      "description": "`result` is a `PriceResult` for `price`, a `BatchResult` for `batch`, a `RateQuote` for\n`rate`, a `DividendsResult` for `dividends` and a `Sourced` forward for `forward`.",
       "properties": {
         "id": {
           "anyOf": [
@@ -533,6 +612,15 @@
             },
             {
               "$ref": "#/$defs/BatchResult"
+            },
+            {
+              "$ref": "#/$defs/RateQuote"
+            },
+            {
+              "$ref": "#/$defs/DividendsResult"
+            },
+            {
+              "$ref": "#/$defs/Sourced"
             }
           ],
           "title": "Result"
@@ -540,6 +628,7 @@
       },
       "required": [
         "id",
+        "ok",
         "result"
       ],
       "title": "Success",
@@ -554,6 +643,7 @@
             "invalid_request",
             "unknown_type",
             "model_error",
+            "rate_unavailable",
             "internal"
           ],
           "title": "Code",

@@ -16,6 +16,7 @@ from support import bsm, priced, request, src, years
 from worker_client import Worker, batch_message, price_message
 
 import pricing_engine.worker as worker_module
+from pricing_engine import TreasuryCurves
 from pricing_engine.pool import Pool
 from pricing_engine.protocol import Failure
 from pricing_engine.worker import DEFAULT_WORKERS
@@ -109,7 +110,7 @@ def test_a_validation_error_raised_by_the_engine_is_internal_not_the_callers_fau
     monkeypatch.setattr(worker_module, "price", broken)
     line = json.dumps(price_message("engine", request(sigma=0.3)))
 
-    reply = worker_module.handle(line, Pool(1))
+    reply = worker_module.handle(line, Pool(1), TreasuryCurves())
 
     assert isinstance(reply, Failure) and reply.id == "engine"
     assert reply.error.code == "internal"
@@ -428,10 +429,10 @@ NOISY = """
 import os, sys
 import pricing_engine.worker as w
 handle = w.handle
-def noisy(line, pool):
+def noisy(line, pool, curves):
     print("a stray print")
     os.write(1, b"raw bytes on fd 1\\n")
-    return handle(line, pool)
+    return handle(line, pool, curves)
 w.handle = noisy
 sys.argv = ["pricing-worker", "--workers", "1"]
 w.main()

@@ -43,11 +43,27 @@ def test_the_schema_names_provenance_and_the_no_iv_reasons():
     assert "at_or_below_intrinsic" in result and "no_bracket" in result
 
 
-def test_the_worker_schemas_describe_both_request_types_and_every_response_line():
+def test_the_worker_schemas_describe_every_request_type_and_response_line():
     schemas = {name: json.loads(text) for name, text in render_schemas().items()}
     request = schemas["worker-request.schema.json"]
     assert request["discriminator"]["propertyName"] == "type"
-    assert sorted(request["discriminator"]["mapping"]) == ["batch", "price"]
+    assert sorted(request["discriminator"]["mapping"]) == [
+        "batch",
+        "dividends",
+        "forward",
+        "price",
+        "rate",
+    ]
     response = json.dumps(schemas["worker-response.schema.json"])
-    for name in ("Ready", "Success", "Failure", "PricedContract", "FailedContract", "invalid_json"):
+    for name in (
+        "Ready",
+        "Success",
+        "Failure",
+        "PricedContract",
+        "FailedContract",
+        "RateQuote",
+        "DividendsResult",
+        "invalid_json",
+        "rate_unavailable",
+    ):
         assert name in response
