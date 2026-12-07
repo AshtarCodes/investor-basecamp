@@ -47,6 +47,9 @@ export interface SchwabClient {
   priceHistory(query: PriceHistoryQuery): Promise<SchwabPriceHistory>
 }
 
+/** The blocks a quote carries when the caller names none. */
+export const DEFAULT_QUOTE_FIELDS: readonly QuoteField[] = ['quote', 'reference']
+
 const RECONNECT_MESSAGE =
   'Schwab needs reconnecting: run `pnpm schwab login`, then Sync again.'
 
@@ -105,7 +108,7 @@ export function createSchwabClient(mode: SchwabMode, transport: SchwabTransport)
     mode,
     accountNumbers: () => get('/trader/v1/accounts/accountNumbers'),
     accounts: () => get('/trader/v1/accounts', { fields: 'positions' }),
-    async quotes(symbols, fields = ['quote', 'reference']) {
+    async quotes(symbols, fields = DEFAULT_QUOTE_FIELDS) {
       if (!symbols.length) return {}
       const body = await get<Record<string, SchwabQuote>>('/marketdata/v1/quotes', {
         symbols: symbols.join(','),

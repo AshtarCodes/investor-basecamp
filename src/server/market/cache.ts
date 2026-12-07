@@ -1,4 +1,4 @@
-import type { SchwabClient } from '#/server/schwab/client.ts'
+import { DEFAULT_QUOTE_FIELDS, type SchwabClient } from '#/server/schwab/client.ts'
 import { getSchwabClient } from '#/server/schwab/mode.ts'
 import type { SchwabChain, SchwabPriceHistory, SchwabQuote } from '#/server/schwab/types.ts'
 
@@ -7,22 +7,23 @@ import type { SchwabChain, SchwabPriceHistory, SchwabQuote } from '#/server/schw
 
 const MARKET_DATA_TTL_MS = 60_000
 
-interface CacheOptions {
-  ttlMs?: number
-  /** Epoch milliseconds; a test's clock. */
-  now?: () => number
-}
-
-/** Answers kept for `ttlMs` by key. A failed answer is dropped, so the next call reads again. */
-function answers<T>(ttlMs: number, now: () => number) {
+/**
+ * Reads kept for a minute by key. A failed read is dropped, so the next call reads again, and
+ * expired reads are dropped as new ones arrive, so the cache holds about a minute's worth.
+ */
+function expiringCache<T>(now: () => number) {
   const entries = new Map<string, { at: number; value: Promise<T> }>()
   return {
     fresh(key: string): Promise<T> | undefined {
       const entry = entries.get(key)
-      return entry && now() - entry.at < ttlMs ? entry.value : undefined
+      return entry && now() - entry.at < MARKET_DATA_TTL_MS ? entry.value : undefined
     },
     remember(key: string, value: Promise<T>) {
-      const entry = { at: now(), value }
+      const at = now()
+      for (const [held, entry] of entries) {
+        if (at - entry.at >= MARKET_DATA_TTL_MS) entries.delete(held)
+      }
+      const entry = { at, value }
       entries.set(key, entry)
       value.catch(() => {
         if (entries.get(key) === entry) entries.delete(key)
@@ -45,15 +46,16 @@ function answers<T>(ttlMs: number, now: () => number) {
  */
 export function withMarketDataCache(
   client: SchwabClient,
-  { ttlMs = MARKET_DATA_TTL_MS, now = Date.now }: CacheOptions = {},
+  /** Epoch milliseconds; a test's clock. */
+  { now = Date.now }: { now?: () => number } = {},
 ): SchwabClient {
-  const quotes = answers<SchwabQuote | undefined>(ttlMs, now)
-  const chains = answers<SchwabChain>(ttlMs, now)
-  const histories = answers<SchwabPriceHistory>(ttlMs, now)
+  const quotes = expiringCache<SchwabQuote | undefined>(now)
+  const chains = expiringCache<SchwabChain>(now)
+  const histories = expiringCache<SchwabPriceHistory>(now)
 
   return {
     ...client,
-    async quotes(symbols, fields = ['quote', 'reference']) {
+    async quotes(symbols, fields = DEFAULT_QUOTE_FIELDS) {
       const blocks = fields.toSorted().join(',')
       const keyOf = (symbol: string) => `${blocks}|${symbol}`
       const missing = [...new Set(symbols)].filter((symbol) => !quotes.fresh(keyOf(symbol)))

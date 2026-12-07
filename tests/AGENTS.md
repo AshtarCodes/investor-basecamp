@@ -13,7 +13,7 @@ Pick the layer by what can fail:
 
 A change ships with the layer that can fail it.
 
-The pricing worker host is tested against a fake worker, a Node script in its test file. The one test that spawns the real worker through `uv` carries the `engine` tag: `pnpm test` and the pre-push hook leave it out, and `pnpm test:engine` runs it.
+The pricing worker host is tested against a fake worker, a Node script in its test file. A test that spawns the real worker through `uv` carries the `engine` tag: `pnpm test` and the pre-push hook leave it out, and `pnpm test:engine` runs it. Seed its Treasury cache (`PRICING_TREASURY_CACHE`) from `packages/pricing-engine/tests/fixtures/`, so it never reaches Treasury.gov.
 
 ## Harness
 

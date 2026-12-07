@@ -159,6 +159,34 @@ test('SPX and XSP have a beta of exactly 1.0, with no history read', async () =>
   ])
 })
 
+test('NDX and RUT with no history of their own use QQQ and IWM', async () => {
+  const { db, me } = setup()
+  const { client } = historyClient({
+    SPY: { daily: candles(repeat(SPY_CYCLE, 16)) },
+    QQQ: { daily: candles(repeat(STOCK_CYCLE, 16)) },
+  })
+
+  await refreshBetas(db, me, client, ['$NDX', '$RUT'], 'daily-1y', NOW)
+
+  expect(stored(db)).toEqual([
+    { symbol: '$NDX', lookback: 'daily-1y', beta: expect.closeTo(1.5, 10), fallback: null, computedOn: '2026-12-07' },
+    // IWM has no history here either, so RUT falls to 1.0.
+    { symbol: '$RUT', lookback: 'daily-1y', beta: 1, fallback: 'one', computedOn: '2026-12-07' },
+  ])
+})
+
+test('a benchmark that never moved says nothing: beta is 1.0, flagged', async () => {
+  const { db, me } = setup()
+  const { client } = historyClient({
+    SPY: { daily: candles(Array.from({ length: 64 }, () => 0)) },
+    IREN: { daily: candles(repeat(STOCK_CYCLE, 16)) },
+  })
+
+  await refreshBetas(db, me, client, ['IREN'], 'daily-1y', NOW)
+
+  expect(stored(db)).toEqual([expect.objectContaining({ beta: 1, fallback: 'one' })])
+})
+
 test("a stock's returns are matched to SPY's by date, so a missing day does not shift them", async () => {
   const { db, me } = setup()
   const spy = candles(repeat(SPY_CYCLE, 16))

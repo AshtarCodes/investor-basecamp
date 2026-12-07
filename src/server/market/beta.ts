@@ -17,7 +17,10 @@ type Lookback = (typeof BETA_LOOKBACKS)[number]
 
 const BENCHMARK = 'SPY'
 
-/** Each preset's price history, and the fewest returns its regression accepts. */
+/**
+ * Each preset's price history, and the fewest returns its regression accepts: 07's "60 days, 52
+ * weeks, or 36 months" counted as returns, so 61 daily closes.
+ */
 const PRESETS = {
   'daily-1y': { period: 1, frequencyType: 'daily', minReturns: 60 },
   'weekly-2y': { period: 2, frequencyType: 'weekly', minReturns: 52 },
@@ -26,6 +29,9 @@ const PRESETS = {
 
 /** Underlyings whose beta is 1.0 by definition: the S&P 500 itself. */
 const FIXED_AT_ONE = new Set(['$SPX', '$XSP', 'SPX', 'XSP'])
+
+/** The ETF that stands in for an index when Schwab serves no history for the index itself. */
+const PROXIES: Record<string, string> = { $NDX: 'QQQ', NDX: 'QQQ', $RUT: 'IWM', RUT: 'IWM' }
 
 const NEW_YORK_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' })
 
@@ -93,9 +99,13 @@ type Closes = (symbol: string, preset: Lookback) => Promise<Map<string, number>>
 async function computeBeta(symbol: string, lookback: Lookback, closes: Closes) {
   const presets: Lookback[] = lookback === 'daily-1y' ? ['daily-1y'] : [lookback, 'daily-1y']
   for (const preset of presets) {
-    const returns = matchedReturns(await closes(symbol, preset), await closes(BENCHMARK, preset))
-    if (returns.length >= PRESETS[preset].minReturns) {
-      return { beta: slope(returns), fallback: preset === lookback ? null : ('daily' as const) }
+    let own = await closes(symbol, preset)
+    const proxy = PROXIES[symbol]
+    if (!own.size && proxy) own = await closes(proxy, preset)
+    const returns = matchedReturns(own, await closes(BENCHMARK, preset))
+    const beta = returns.length >= PRESETS[preset].minReturns ? slope(returns) : undefined
+    if (beta !== undefined) {
+      return { beta, fallback: preset === lookback ? null : ('daily' as const) }
     }
   }
   return { beta: 1, fallback: 'one' as const }
@@ -129,7 +139,10 @@ function matchedReturns(asset: Map<string, number>, benchmark: Map<string, numbe
   return returns
 }
 
-/** The least-squares slope of the asset's returns on the benchmark's: cov(a, b) / var(b). */
+/**
+ * The least-squares slope of the asset's returns on the benchmark's: cov(a, b) / var(b), or
+ * undefined when the benchmark never moved and so says nothing about beta.
+ */
 function slope(returns: [number, number][]) {
   const n = returns.length
   const meanA = returns.reduce((sum, [a]) => sum + a, 0) / n
@@ -140,8 +153,7 @@ function slope(returns: [number, number][]) {
     covariance += (a - meanA) * (b - meanB)
     variance += (b - meanB) ** 2
   }
-  // A benchmark that never moved says nothing about beta.
-  return variance === 0 ? 1 : covariance / variance
+  return variance === 0 ? undefined : covariance / variance
 }
 
 /**

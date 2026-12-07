@@ -69,7 +69,7 @@ type OptionInputs =
     }
   | Refused
 
-/** An equity's price: its quote's Mark, or the last price where there is no Mark (an index). */
+/** An equity's price: its quote's `mark`, or the last price where there is none (an index). */
 type EquityQuote =
   | { ok: true; price: Sourced; quoteTime: string | null }
   | { ok: false; reason: 'no-quote'; message: string }
@@ -347,7 +347,10 @@ function chainMarks(chain: SchwabChain | undefined, occ: OccSymbol) {
 }
 
 /** Each `dividends` rule becomes a treatment (ticket 14's decisions table, `map_dividends`). */
-function treatDividends(projection: DividendsResult, fundamental: SchwabFundamental | undefined) {
+function treatDividends(
+  projection: DividendsResult,
+  fundamental: SchwabFundamental | undefined,
+): { dividends: CashDividend[]; continuousYield?: Sourced; info: DividendInfo; warnings: string[] } {
   const { rule } = projection
   const yieldPercent = fundamental?.divYield ?? 0
   const continuous = { value: yieldPercent / 100, from: 'schwab:divYield' }
@@ -355,8 +358,7 @@ function treatDividends(projection: DividendsResult, fundamental: SchwabFundamen
     case 'quarterly-from-next-ex-date':
       return {
         dividends: projection.dividends,
-        continuousYield: undefined,
-        info: { treatment: 'discrete', rule } as DividendInfo,
+        info: { treatment: 'discrete', rule },
         warnings: projection.rolled_forward
           ? ["Schwab's nextDivExDate is past; the schedule is rolled forward by quarters"]
           : [],
@@ -365,7 +367,7 @@ function treatDividends(projection: DividendsResult, fundamental: SchwabFundamen
       return {
         dividends: [],
         continuousYield: continuous,
-        info: { treatment: 'continuous-yield', rule } as DividendInfo,
+        info: { treatment: 'continuous-yield', rule },
         warnings: ["dividends are a continuous yield from Schwab's divYield, not a dated schedule"],
       }
     case 'unsupported-frequency':
@@ -373,7 +375,7 @@ function treatDividends(projection: DividendsResult, fundamental: SchwabFundamen
       return {
         dividends: [],
         continuousYield: continuous,
-        info: { treatment: 'continuous-yield', rule } as DividendInfo,
+        info: { treatment: 'continuous-yield', rule },
         warnings: [
           `this Underlying's dividends cannot be projected (rule ${rule}), so they are a continuous yield from Schwab's divYield`,
         ],
@@ -381,8 +383,7 @@ function treatDividends(projection: DividendsResult, fundamental: SchwabFundamen
     default:
       return {
         dividends: [],
-        continuousYield: undefined,
-        info: { treatment: 'none', rule } as DividendInfo,
+        info: { treatment: 'none', rule },
         warnings: [],
       }
   }
