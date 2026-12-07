@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '#/components/ui/dialog.tsx'
 import { Input } from '#/components/ui/input.tsx'
 import { Separator } from '#/components/ui/separator.tsx'
-import { instrumentLabel, usd2 } from '#/lib/format.ts'
+import { instrumentLabel, usdCents } from '#/lib/format.ts'
 import type { ChainView } from '#/server/market/chain.ts'
 
 const OCC_TYPED = /^([A-Z]{1,5}\d?)\s*(\d{6}[CP]\d{8})$/
@@ -143,7 +143,7 @@ export function AddPositionDialog({
                   ) : null}
                 </span>
                 {choice.mark !== null ? (
-                  <span className="text-muted-foreground tabular-nums">{usd2(choice.mark)}</span>
+                  <span className="text-muted-foreground tabular-nums">{usdCents(choice.mark)}</span>
                 ) : null}
               </button>
             </li>

@@ -1,8 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
+import type { ScenarioFields } from '#/components/scenario/builder.tsx'
 import { ScenarioView } from '#/components/scenario/scenario-view.tsx'
-import { ScenarioPicker } from '#/components/scenario/scenario-picker.tsx'
+import { NoScenario, ScenarioPicker } from '#/components/scenario/scenario-picker.tsx'
+import { pickScenario } from '#/lib/compare-sides.ts'
 import { usePortfolioEdits, useScenarioEdits } from '#/lib/risk-actions.ts'
 import { portfolioValuesQuery, scenariosQuery, shockListQuery } from '#/lib/risk-queries.ts'
 
@@ -14,7 +16,7 @@ export const Route = createFileRoute('/p/$portfolioId/scenario')({
   loaderDeps: ({ search }) => ({ scenario: search.scenario }),
   loader: async ({ context: { queryClient }, params: { portfolioId }, deps }) => {
     const scenarios = await queryClient.ensureQueryData(scenariosQuery(portfolioId))
-    const scenario = scenarios.find((s) => s.id === deps.scenario) ?? scenarios[0]
+    const scenario = pickScenario(scenarios, deps.scenario)
     if (scenario) await queryClient.ensureQueryData(shockListQuery(portfolioId, scenario.id))
   },
   component: ScenarioRoute,
@@ -25,8 +27,8 @@ function ScenarioRoute() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const { data: scenarios } = useSuspenseQuery(scenariosQuery(portfolioId))
-  const scenario = scenarios.find((s) => s.id === search.scenario) ?? scenarios[0]
-  if (!scenario) return <p className="p-6 text-sm text-muted-foreground">This Portfolio has no Scenario.</p>
+  const scenario = pickScenario(scenarios, search.scenario)
+  if (!scenario) return <NoScenario />
   return (
     <>
       <ScenarioPicker
@@ -44,7 +46,7 @@ function ScenarioOn({
   scenario,
 }: {
   portfolioId: string
-  scenario: Parameters<typeof ScenarioView>[0]['scenario'] & { id: string }
+  scenario: ScenarioFields & { id: string }
 }) {
   const { data: values } = useSuspenseQuery(portfolioValuesQuery(portfolioId))
   const { data: list } = useSuspenseQuery(shockListQuery(portfolioId, scenario.id))

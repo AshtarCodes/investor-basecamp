@@ -3,6 +3,8 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
+import type { IvShiftMode } from '#/lib/format.ts'
+
 import {
   addHypotheticalTradeFn,
   clearBetaOverrideFn,
@@ -16,12 +18,12 @@ import {
   syncFn,
 } from '#/server/risk/functions.ts'
 
-import { afterCopy, afterPortfolioEdit, afterScenarioEdit, afterSync } from './risk-queries.ts'
+import { afterCopy, afterPortfolioEdit, afterScenarioEdit, afterSync, scenariosQuery } from './risk-queries.ts'
 
 type ScenarioChange = Partial<{
   spyMoves: number[]
   ivShifts: number[]
-  ivShiftMode: 'absolute' | 'proportional'
+  ivShiftMode: IvShiftMode
   daysForward: number
 }>
 
@@ -31,6 +33,14 @@ export function useScenarioEdits(portfolioId: string, scenarioId: string) {
   const after = () => afterScenarioEdit(queryClient, portfolioId, scenarioId)
   const edit = useMutation({
     mutationFn: (change: ScenarioChange) => editScenarioFn({ data: { scenarioId, ...change } }),
+    // The builder already shows the edit; keep the cached Scenario on it until the refetch.
+    onMutate: async (change) => {
+      const { queryKey } = scenariosQuery(portfolioId)
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData(queryKey, (scenarios) =>
+        scenarios?.map((s) => (s.id === scenarioId ? { ...s, ...change } : s)),
+      )
+    },
     onSettled: after,
   })
   const beta = useMutation({

@@ -1,8 +1,12 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { type BuilderProps, ScenarioBuilder } from './builder.tsx'
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 function setup(overrides: Partial<BuilderProps> = {}) {
   const props: BuilderProps = {
@@ -76,7 +80,7 @@ test('a removed chip edits the SPY moves', async () => {
 
   await user.click(screen.getByRole('button', { name: 'Remove SPY move −10%' }))
 
-  expect(props.onEdit).toHaveBeenCalledExactlyOnceWith({ spyMoves: [-20, 0, 10] })
+  await vi.waitFor(() => expect(props.onEdit).toHaveBeenCalledExactlyOnceWith({ spyMoves: [-20, 0, 10] }))
 })
 
 test('an IV Shift typed into the chips is added in order', async () => {
@@ -84,5 +88,24 @@ test('an IV Shift typed into the chips is added in order', async () => {
 
   await user.type(screen.getByRole('textbox', { name: 'Add IV Shifts' }), '10, −10{Enter}')
 
-  expect(props.onEdit).toHaveBeenCalledExactlyOnceWith({ ivShifts: [-10, -5, 0, 5, 10] })
+  await vi.waitFor(() => expect(props.onEdit).toHaveBeenCalledExactlyOnceWith({ ivShifts: [-10, -5, 0, 5, 10] }))
+})
+
+test('quick edits show at once and are sent together after a pause', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const { props } = setup()
+  const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) })
+
+  await user.click(screen.getByRole('button', { name: '7 days more' }))
+  await user.click(screen.getByRole('button', { name: '7 days more' }))
+  await user.click(screen.getByRole('button', { name: '7 days more' }))
+  await user.click(screen.getByRole('button', { name: 'Remove SPY move −10%' }))
+
+  expect(screen.getByLabelText('Days forward')).toHaveTextContent('21 d')
+  expect(screen.queryByRole('button', { name: 'Remove SPY move −10%' })).toBeNull()
+  expect(props.onEdit).not.toHaveBeenCalled()
+
+  vi.advanceTimersByTime(1000)
+
+  expect(props.onEdit).toHaveBeenCalledExactlyOnceWith({ daysForward: 21, spyMoves: [-20, 0, 10] })
 })

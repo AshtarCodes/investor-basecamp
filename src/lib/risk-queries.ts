@@ -13,9 +13,6 @@ import {
 } from '#/server/risk/functions.ts'
 import type { ShockList } from '#/server/risk/service.ts'
 
-export type PortfolioRow = Awaited<ReturnType<typeof portfoliosFn>>[number]
-
-
 /**
  * How long a priced value is fresh without an edit: the server's market-data cache. An edit
  * invalidates what it changed at once, so this only spares the refetch after hydration and
@@ -48,26 +45,13 @@ export const shockListQuery = (portfolioId: string, scenarioId: string) =>
     staleTime: FRESH,
   })
 
-export const compareQuery = (portfolioId: string, otherId: string, scenarioId: string) =>
+/** The Scenario on two Portfolios and the difference, second minus first (`compareSides` orders them). */
+export const compareQuery = (firstId: string, secondId: string, scenarioId: string) =>
   queryOptions({
-    queryKey: [...keys.compare, portfolioId, otherId, scenarioId],
-    queryFn: () => compareFn({ data: { portfolioId, otherId, scenarioId } }),
+    queryKey: [...keys.compare, firstId, secondId, scenarioId],
+    queryFn: () => compareFn({ data: { portfolioId: firstId, otherId: secondId, scenarioId } }),
     staleTime: FRESH,
   })
-
-/**
- * The second Portfolio Compare opens with: a Simulated Portfolio's source, else a Simulated
- * Portfolio copied from this one, else any other.
- */
-export function defaultCompareId(portfolios: readonly PortfolioRow[], active: PortfolioRow) {
-  const source = portfolios.find((p) => p.id === active.sourcePortfolioId)
-  return (
-    source?.id ??
-    portfolios.findLast((p) => p.sourcePortfolioId === active.id)?.id ??
-    portfolios.find((p) => p.id !== active.id)?.id ??
-    active.id
-  )
-}
 
 /** The Shock with the largest loss across Scenarios, with the Shock list it is from. */
 export interface WorstShock {

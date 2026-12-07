@@ -43,7 +43,7 @@ function PortfolioRoute() {
         onSync={() => void sync.run().then(setReconnect)}
         onOpenScenario={() => void navigate({ to: '/p/$portfolioId/scenario', params: { portfolioId } })}
         onStartRiskPass={() =>
-          void copy(portfolioId, `Risk pass on ${values.name}`).then((id) =>
+          void copy(portfolioId, `Risk-reduction pass on ${values.name}`).then((id) =>
             navigate({ to: '/p/$portfolioId/compare', params: { portfolioId: id }, search: { with: portfolioId } }),
           )
         }

@@ -8,14 +8,14 @@ import { Badge } from '#/components/ui/badge.tsx'
 import { Button } from '#/components/ui/button.tsx'
 import {
   dateTime,
-
   instrumentLabel,
+  type IvShiftMode,
   pnlClass,
   shockLabel,
   signedPercent,
   signedUsd,
   usd,
-  usd2,
+  usdCents,
 } from '#/lib/format.ts'
 import type { WorstShock } from '#/lib/risk-queries.ts'
 import { cn } from '#/lib/utils.ts'
@@ -196,7 +196,7 @@ function UnderlyingDetail({
 }: {
   group: UnderlyingValues
   shock: WorstShock['shock'] | null
-  mode: 'absolute' | 'proportional'
+  mode: IvShiftMode
   beta: { beta: number; source: string } | undefined
   showGreeks: boolean
   showShock: boolean
@@ -269,8 +269,8 @@ function UnderlyingDetail({
                   </p>
                   <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
                     <Field label="Qty" value={String(position.quantity)} negative={position.quantity < 0} />
-                    <Field label={position.assetType === 'option' ? 'Mark' : 'Price'} value={usd2(position.price)} />
-                    <Field label="Total Cost" value={usd2(position.totalCost)} negative={position.totalCost < 0} />
+                    <Field label={position.assetType === 'option' ? 'Mark' : 'Price'} value={usdCents(position.price)} />
+                    <Field label="Total Cost" value={usdCents(position.totalCost)} negative={position.totalCost < 0} />
                   </p>
                 </div>
                 <div className={cn('shrink-0 text-right', pnl !== null && pnlClass(pnl))}>

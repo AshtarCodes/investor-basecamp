@@ -6,7 +6,7 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 
-import { compactUsd, formatIvShift, formatMove, signedWholeUsd } from '#/lib/format.ts'
+import { compactUsd, formatIvShift, formatMove, type IvShiftMode, signedWholeUsd } from '#/lib/format.ts'
 import { cn } from '#/lib/utils.ts'
 
 const COLORS = ['#7c3aed', '#2563eb', '#0f172a', '#d97706', '#ea580c', '#dc2626', '#0d9488', '#be185d']
@@ -35,7 +35,7 @@ export function RiskCurves({
   sides: readonly CurveSide[]
   spyMoves: readonly number[]
   ivShifts: readonly number[]
-  ivShiftMode: 'absolute' | 'proportional'
+  ivShiftMode: IvShiftMode
   thresholdDollars: number | null
   selected: { spyMove: number; ivShift: number }
   onSelect: (shock: { spyMove: number; ivShift: number }) => void

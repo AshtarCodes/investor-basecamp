@@ -26,3 +26,8 @@ export function ScenarioPicker({
     </label>
   )
 }
+
+/** The Scenario and Compare views of a Portfolio with no Scenario. */
+export function NoScenario() {
+  return <p className="p-6 text-sm text-muted-foreground">This Portfolio has no Scenario.</p>
+}

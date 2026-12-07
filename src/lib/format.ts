@@ -11,26 +11,30 @@ function signed(n: number, body: string) {
   return body
 }
 
-/** Whole dollars: `$15,615`, `−$6,200`. */
-export function usd(n: number) {
-  const body = Math.abs(n).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
-  return n < 0 ? `${MINUS}${body}` : body
-}
-
-/** Dollars and cents: `$41.20`. */
-export function usd2(n: number) {
+function dollars(n: number, cents: boolean) {
+  const digits = cents ? 2 : 0
   const body = Math.abs(n).toLocaleString('en-US', {
     style: 'currency',
     currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   })
   return n < 0 ? `${MINUS}${body}` : body
 }
 
+/** Whole dollars: `$15,615`, `−$6,200`. */
+export function usd(n: number) {
+  return dollars(n, false)
+}
+
+/** Dollars and cents: `$41.20`. */
+export function usdCents(n: number) {
+  return dollars(n, true)
+}
+
 /** A P/L in dollars and cents with its sign: `+$1,370.00`, `−$387.00`. */
 export function signedUsd(n: number) {
-  return signed(n, usd2(Math.abs(n)))
+  return signed(n, usdCents(Math.abs(n)))
 }
 
 /** A P/L in whole dollars with its sign: `+$1,370`, `−$2,787`. */
@@ -63,13 +67,16 @@ export function formatMove(n: number) {
   return signed(n, `${Math.abs(n)}%`)
 }
 
+/** An IV Shift in volatility points (`absolute`) or a percent of the IV (`proportional`). */
+export type IvShiftMode = 'absolute' | 'proportional'
+
 /** An IV Shift in its unit: `+5 pts` (absolute) or `+25%` (proportional). */
-export function formatIvShift(n: number, mode: 'absolute' | 'proportional') {
+export function formatIvShift(n: number, mode: IvShiftMode) {
   return signed(n, `${Math.abs(n)}${mode === 'absolute' ? ' pts' : '%'}`)
 }
 
 /** A Shock's name: `SPY −15% · IV +20 pts`. */
-export function shockLabel(shock: { spyMove: number; ivShift: number }, mode: 'absolute' | 'proportional') {
+export function shockLabel(shock: { spyMove: number; ivShift: number }, mode: IvShiftMode) {
   return `SPY ${formatMove(shock.spyMove)} · IV ${formatIvShift(shock.ivShift, mode)}`
 }
 

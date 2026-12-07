@@ -3,10 +3,9 @@
 // Portfolio's Shock P/L less the first's and marks each Shock that breaches on one side only.
 // Clicking a cell selects that Shock for the contributions panel.
 
-import { compactUsd, formatIvShift, formatMove, pnlClass, signedWholeUsd } from '#/lib/format.ts'
+import { compactUsd, formatIvShift, formatMove, type IvShiftMode, pnlClass, signedWholeUsd } from '#/lib/format.ts'
 import { cn } from '#/lib/utils.ts'
 
-type IvShiftMode = 'absolute' | 'proportional'
 
 interface ShockKey {
   spyMove: number

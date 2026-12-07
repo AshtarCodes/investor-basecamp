@@ -2,16 +2,17 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
 import { CompareBar } from '#/components/scenario/compare-bar.tsx'
-import { ScenarioPicker } from '#/components/scenario/scenario-picker.tsx'
+import { NoScenario, ScenarioPicker } from '#/components/scenario/scenario-picker.tsx'
+import type { ScenarioFields } from '#/components/scenario/builder.tsx'
 import { ScenarioView } from '#/components/scenario/scenario-view.tsx'
+import { type CompareSides, compareSides, pickScenario } from '#/lib/compare-sides.ts'
 import { usePortfolioEdits, useScenarioEdits } from '#/lib/risk-actions.ts'
-import { compareQuery, defaultCompareId, portfoliosQuery, scenariosQuery } from '#/lib/risk-queries.ts'
+import { compareQuery, portfoliosQuery, scenariosQuery } from '#/lib/risk-queries.ts'
 
 import { compareSearch } from './-search.ts'
 
-// Compare: this Portfolio's Scenario, with its settings, on this Portfolio and on `?with=`. The
-// server is asked for `with` first and this one second, so its difference is this one less the
-// other: a hedge that helps shows green.
+// Compare: this Portfolio's Scenario, with its settings, on this Portfolio and on `?with=`, in
+// `compareSides` order (a source before its copy), and the difference, second minus first.
 export const Route = createFileRoute('/p/$portfolioId/compare')({
   validateSearch: compareSearch,
   loaderDeps: ({ search }) => ({ scenario: search.scenario, with: search.with }),
@@ -20,11 +21,9 @@ export const Route = createFileRoute('/p/$portfolioId/compare')({
       queryClient.ensureQueryData(portfoliosQuery()),
       queryClient.ensureQueryData(scenariosQuery(portfolioId)),
     ])
-    const active = portfolios.find((p) => p.id === portfolioId)
-    const scenario = scenarios.find((s) => s.id === deps.scenario) ?? scenarios[0]
-    if (!active || !scenario) return
-    const withId = portfolios.some((p) => p.id === deps.with) ? deps.with! : defaultCompareId(portfolios, active)
-    await queryClient.ensureQueryData(compareQuery(withId, portfolioId, scenario.id))
+    const sides = compareSides(portfolios, portfolioId, deps.with)
+    const scenario = pickScenario(scenarios, deps.scenario)
+    if (sides && scenario) await queryClient.ensureQueryData(compareQuery(sides.first.id, sides.second.id, scenario.id))
   },
   component: CompareRoute,
 })
@@ -35,11 +34,11 @@ function CompareRoute() {
   const navigate = Route.useNavigate()
   const { data: portfolios } = useSuspenseQuery(portfoliosQuery())
   const { data: scenarios } = useSuspenseQuery(scenariosQuery(portfolioId))
-  const active = portfolios.find((p) => p.id === portfolioId)
-  const scenario = scenarios.find((s) => s.id === search.scenario) ?? scenarios[0]
-  if (!active || !scenario) return <p className="p-6 text-sm text-muted-foreground">This Portfolio has no Scenario.</p>
-  const withId = portfolios.some((p) => p.id === search.with) ? search.with! : defaultCompareId(portfolios, active)
-  const other = portfolios.find((p) => p.id === withId) ?? active
+  const sides = compareSides(portfolios, portfolioId, search.with)
+  const scenario = pickScenario(scenarios, search.scenario)
+  if (!sides || !scenario) return <NoScenario />
+  const active = sides[sides.active]
+  const other = sides.active === 'first' ? sides.second : sides.first
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -56,34 +55,35 @@ function CompareRoute() {
         onPick={(id) => void navigate({ search: (prev) => ({ ...prev, scenario: id }) })}
       />
       <div className="min-h-0 flex-1">
-        <CompareOn portfolioId={portfolioId} name={active.name} otherId={other.id} otherName={other.name} scenario={scenario} />
+        <CompareOn sides={sides} scenario={scenario} />
       </div>
     </div>
   )
 }
 
 function CompareOn({
-  portfolioId,
-  name,
-  otherId,
-  otherName,
+  sides,
   scenario,
 }: {
-  portfolioId: string
-  name: string
-  otherId: string
-  otherName: string
-  scenario: Parameters<typeof ScenarioView>[0]['scenario'] & { id: string }
+  sides: CompareSides<{ id: string; name: string; sourcePortfolioId: string | null }>
+  scenario: ScenarioFields & { id: string }
 }) {
-  const { data: comparison } = useSuspenseQuery(compareQuery(otherId, portfolioId, scenario.id))
-  const scenarioEdits = useScenarioEdits(portfolioId, scenario.id)
-  const portfolioEdits = usePortfolioEdits(portfolioId)
+  const { first, second } = sides
+  const { data: comparison } = useSuspenseQuery(compareQuery(first.id, second.id, scenario.id))
+  const activeId = sides[sides.active].id
+  const scenarioEdits = useScenarioEdits(activeId, scenario.id)
+  const portfolioEdits = usePortfolioEdits(activeId)
   return (
     <ScenarioView
-      name={name}
+      name={sides[sides.active].name}
       scenario={scenario}
-      list={comparison.second}
-      compare={{ name: otherName, list: comparison.first, difference: comparison.difference }}
+      list={comparison[sides.active]}
+      compare={{
+        first: { name: first.name, list: comparison.first },
+        second: { name: second.name, list: comparison.second },
+        difference: comparison.difference,
+        active: sides.active,
+      }}
       onEdit={scenarioEdits.edit}
       onBeta={scenarioEdits.beta}
       onThreshold={portfolioEdits.setPortfolioThreshold}

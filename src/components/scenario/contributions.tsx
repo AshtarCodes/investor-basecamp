@@ -1,6 +1,6 @@
 // The contributions panel for the selected Shock: its P/L by Underlying, expandable to Positions,
-// with the clamped, expired-in-horizon and margin-call flags. In Compare it shows each side and
-// the difference.
+// with the clamped, expired-in-horizon and margin-call flags. In Compare it reads the second
+// Portfolio, with the first beside it and the difference (second minus first).
 
 import { useState } from 'react'
 
@@ -15,12 +15,12 @@ interface Side {
 
 export function Contributions({
   side,
-  other,
+  base: other,
   selected,
 }: {
   side: Side
-  /** In Compare: the Portfolio the first is measured against. */
-  other?: Side
+  /** In Compare: the first Portfolio, which `side` is measured against. */
+  base?: Side | undefined
   selected: { spyMove: number; ivShift: number }
 }) {
   const [open, setOpen] = useState<string | null>(null)

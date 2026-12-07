@@ -1,7 +1,7 @@
 // The Scenario view, Grid + curves (ticket 09), and Compare on the same page: the builder strip,
 // the worst Shock against the percent-of-NLV Loss Threshold, then Grid and Risk curves tabs over
-// one selected Shock with its contributions. Compare stacks this Portfolio's grid, the other's,
-// and the difference (this one less the other), and overlays the other's curves dashed.
+// one selected Shock with its contributions. Compare stacks the first Portfolio's grid, the
+// second's, and the difference (second minus first), and overlays the second's curves dashed.
 
 import { useState } from 'react'
 
@@ -18,14 +18,31 @@ import { DifferenceGrid, ShockGrid } from './grid.tsx'
 
 type Tab = 'grid' | 'curves'
 
+interface CompareSide {
+  name: string
+  list: ShockList
+}
+
+const portfolioThreshold = (list: ShockList) => list.lossThresholds.find((t) => t.underlying === null)
+
+const gridSide = (s: CompareSide) => ({ name: s.name, shocks: s.list.shocks })
+
 export interface ScenarioViewProps {
   /** This Portfolio's name. */
   name: string
   scenario: ScenarioFields
   /** The Scenario on this Portfolio. */
   list: ShockList
-  /** In Compare: the other Portfolio, and this one's Shock P/L less the other's. */
-  compare?: { name: string; list: ShockList; difference: Comparison['difference'] }
+  /**
+   * In Compare: both Portfolios in `compareSides` order, the difference (second minus first), and
+   * which side this Portfolio is; `list` is that side's.
+   */
+  compare?: {
+    first: CompareSide
+    second: CompareSide
+    difference: Comparison['difference']
+    active: 'first' | 'second'
+  }
   onEdit: BuilderProps['onEdit']
   onBeta: BuilderProps['onBeta']
   onThreshold: (percent: number | null) => void
@@ -42,7 +59,7 @@ export function ScenarioView({ name, scenario, list, compare, onEdit, onBeta, on
       : worst
         ? { spyMove: worst.spyMove, ivShift: worst.ivShift }
         : { spyMove: 0, ivShift: 0 }
-  const threshold = list.lossThresholds.find((t) => t.underlying === null)
+  const threshold = portfolioThreshold(list)
   const axes = {
     spyMoves: list.scenario.spyMoves,
     ivShifts: list.scenario.ivShifts,
@@ -51,6 +68,7 @@ export function ScenarioView({ name, scenario, list, compare, onEdit, onBeta, on
     onSelect: setChosen,
   }
   const side = { name, shocks: list.shocks }
+  const other = compare ? (compare.active === 'first' ? compare.second : compare.first) : undefined
 
   return (
     <div className="flex h-full flex-col overflow-auto bg-zinc-50 pb-20">
@@ -95,10 +113,10 @@ export function ScenarioView({ name, scenario, list, compare, onEdit, onBeta, on
         {worst?.marginCall ? (
           <span className="rounded bg-red-700 px-2 py-0.5 text-xs font-semibold text-white">margin call</span>
         ) : null}
-        {compare?.list.worst ? (
+        {other?.list.worst ? (
           <span className="ml-3 text-muted-foreground">
-            {compare.name} worst:{' '}
-            <b className={pnlClass(compare.list.worst.total)}>{signedWholeUsd(compare.list.worst.total)}</b>
+            {other.name} worst:{' '}
+            <b className={pnlClass(other.list.worst.total)}>{signedWholeUsd(other.list.worst.total)}</b>
           </span>
         ) : null}
       </section>
@@ -122,49 +140,53 @@ export function ScenarioView({ name, scenario, list, compare, onEdit, onBeta, on
         <div className="flex min-w-0 flex-col gap-4">
           {tab === 'grid' ? (
             <>
-              <ShockGrid {...axes} side={side} thresholdDollars={threshold?.dollars ?? null} />
               {compare ? (
                 <>
-                  <ShockGrid
-                    {...axes}
-                    side={{ name: compare.name, shocks: compare.list.shocks }}
-                    thresholdDollars={compare.list.lossThresholds.find((t) => t.underlying === null)?.dollars ?? null}
-                  />
+                  {[compare.first, compare.second].map((s, index) => (
+                    <ShockGrid
+                      key={index}
+                      {...axes}
+                      side={gridSide(s)}
+                      thresholdDollars={portfolioThreshold(s.list)?.dollars ?? null}
+                    />
+                  ))}
                   <DifferenceGrid
                     {...axes}
-                    first={{ name: compare.name, shocks: compare.list.shocks }}
-                    second={side}
+                    first={gridSide(compare.first)}
+                    second={gridSide(compare.second)}
                     difference={compare.difference}
                   />
                 </>
-              ) : null}
+              ) : (
+                <ShockGrid {...axes} side={side} thresholdDollars={threshold?.dollars ?? null} />
+              )}
             </>
           ) : (
             <>
               <p className="text-sm">
-                <b>{name}</b>
                 {compare ? (
                   <>
-                    {' '}
-                    <span className="text-muted-foreground">(solid)</span> vs <b>{compare.name}</b>{' '}
-                    <span className="text-muted-foreground">(dashed)</span>
+                    <b>{compare.first.name}</b> <span className="text-muted-foreground">(solid)</span> vs{' '}
+                    <b>{compare.second.name}</b> <span className="text-muted-foreground">(dashed)</span>
                   </>
-                ) : null}
+                ) : (
+                  <b>{name}</b>
+                )}
                 <span className="ml-3 text-xs text-muted-foreground">
                   One line per IV Shift. Click a column to read the Shock.
                 </span>
               </p>
               <RiskCurves
                 {...axes}
-                sides={compare ? [side, { name: compare.name, shocks: compare.list.shocks }] : [side]}
+                sides={compare ? [gridSide(compare.first), gridSide(compare.second)] : [side]}
                 thresholdDollars={threshold?.dollars ?? null}
               />
             </>
           )}
         </div>
         <Contributions
-          side={{ name, list }}
-          other={compare ? { name: compare.name, list: compare.list } : undefined}
+          side={compare ? compare.second : { name, list }}
+          base={compare?.first}
           selected={selected}
         />
       </div>

@@ -22,7 +22,7 @@ Schwab payloads become worker requests in `src/server/market/`, the app's own co
 
 ## Portfolio routes
 
-`/` redirects to the first Portfolio, running the first Sync when there is none. `/p/$portfolioId` is the Inspector, `/p/$portfolioId/scenario` the Scenario view, and `/p/$portfolioId/compare?with=` Compare; the layout route holds the shell. Query keys and the fetchers both loaders and components use live in `src/lib/risk-queries.ts`, with one invalidation helper per kind of edit. Mutations live in `src/lib/risk-actions.ts` and call those helpers; add a mutation there, not in a route or component. Formatters live in `src/lib/format.ts`.
+`/` redirects to the first Portfolio, running the first Sync when there is none. `/p/$portfolioId` is the Inspector, `/p/$portfolioId/scenario` the Scenario view, and `/p/$portfolioId/compare?with=` Compare; the layout route holds the shell. Query keys and the fetchers both loaders and components use live in `src/lib/risk-queries.ts`, with one invalidation helper per kind of edit. Mutations live in `src/lib/risk-actions.ts` and call those helpers; add a mutation there, not in a route or component. Formatters live in `src/lib/format.ts`. Compare's two sides and their order come from `compareSides` in `src/lib/compare-sides.ts` (a source before its copy, else `?with=` second), and the shell's dropdown entries and rail from `src/lib/shell-model.ts`.
 
 ## Session gate
 

@@ -1,14 +1,21 @@
 import { useIsFetching, useMutationState, useQueries, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  type ErrorComponentProps,
+  Outlet,
+  redirect,
+  useRouter,
+  useRouterState,
+} from '@tanstack/react-router'
 import { useState } from 'react'
 
+import { ErrorBanner, LoadError } from '#/components/shell/alerts.tsx'
 import { AppShell, type Go, type ViewKey } from '#/components/shell/app-shell.tsx'
-import type { PortfolioEntry } from '#/components/shell/portfolio-dropdown.tsx'
-import { Button } from '#/components/ui/button.tsx'
 import { authClient } from '#/lib/auth-client.ts'
-import { useCopyToSimulated, usePortfolioEdits } from '#/lib/risk-actions.ts'
+import { useCopyToSimulated, usePortfolioEdits, useSync } from '#/lib/risk-actions.ts'
 import { portfolioValuesQuery, portfoliosQuery, worstShockQuery } from '#/lib/risk-queries.ts'
 import { getSession } from '#/lib/session.ts'
+import { portfolioEntries, railPortfolio } from '#/lib/shell-model.ts'
 
 import { ReconnectContext } from '#/components/shell/reconnect.ts'
 
@@ -29,7 +36,32 @@ export const Route = createFileRoute('/p/$portfolioId')({
     ])
   },
   component: PortfolioLayout,
+  errorComponent: PortfolioLoadError,
 })
+
+/** A Portfolio that failed to price, such as on a lapsed Schwab token: Sync, or try again. */
+function PortfolioLoadError({ error, reset }: ErrorComponentProps) {
+  const router = useRouter()
+  const sync = useSync()
+  const [message, setMessage] = useState(error instanceof Error ? error.message : String(error))
+  const retry = () => {
+    reset()
+    void router.invalidate()
+  }
+  return (
+    <LoadError
+      message={message}
+      syncing={sync.pending}
+      onSync={() =>
+        void sync.run().then(
+          (reconnect) => (reconnect ? setMessage(reconnect) : retry()),
+          (failed: unknown) => setMessage(failed instanceof Error ? failed.message : String(failed)),
+        )
+      }
+      onRetry={retry}
+    />
+  )
+}
 
 function currentView(pathname: string): ViewKey {
   if (pathname.endsWith('/scenario')) return 'scenario'
@@ -60,21 +92,11 @@ function PortfolioLayout() {
     select: (m) => (m.state.error instanceof Error ? m.state.error.message : String(m.state.error)),
   })
 
-  const names = new Map(portfolios.map((p) => [p.id, p.name]))
-  const entries: PortfolioEntry[] = portfolios.map((p, i) => {
-    const summary = summaries[i]?.data
-    return {
-      id: p.id,
-      kind: p.kind,
-      name: p.name,
-      sourceName: p.sourcePortfolioId ? (names.get(p.sourcePortfolioId) ?? null) : null,
-      lastSyncedAt: p.lastSyncedAt ? new Date(p.lastSyncedAt).toISOString() : null,
-      nlv: summary?.nlv ?? null,
-      worst: summary?.worst?.shock.total ?? null,
-      breach: summary?.worst?.shock.breaches.portfolio ?? false,
-      tokenExpired: p.kind === 'account' && reconnect !== null,
-    }
-  })
+  const entries = portfolioEntries(
+    portfolios,
+    summaries.map((s) => s.data),
+    reconnect !== null,
+  )
 
   const go = (next: Go) => {
     const target = next.portfolioId ?? portfolioId
@@ -86,7 +108,6 @@ function PortfolioLayout() {
     } else void navigate({ to: '/p/$portfolioId', params })
   }
 
-  const shock = active.worst?.shock
   return (
     <ReconnectContext value={{ reconnect, setReconnect }}>
       <AppShell
@@ -96,22 +117,7 @@ function PortfolioLayout() {
         view={view}
         email={user.email}
         pricing={pricing}
-        rail={{
-          kind: values.kind,
-          name: values.name,
-          nlv: values.nlv,
-          cash: values.cash,
-          marginCushion: values.marginCushion,
-          marginCallLevel: values.marginCallLevel,
-          underlyings: values.underlyings.map((u) => ({
-            symbol: u.symbol,
-            pnl: u.pnl,
-            shockPnl: shock ? (shock.byUnderlying[u.symbol] ?? 0) : null,
-            breach: shock?.breaches.underlyings.includes(u.symbol) ?? false,
-            hasThreshold: values.lossThresholds.some((t) => t.underlying === u.symbol),
-          })),
-          unpriced: values.unpriced,
-        }}
+        rail={railPortfolio(values, active.worst)}
         onCash={edits.setCash}
         go={go}
         onCopy={() =>
@@ -122,12 +128,7 @@ function PortfolioLayout() {
         onSignOut={() => void authClient.signOut().then(() => navigate({ to: '/sign-in' }))}
       >
         {errors.length ? (
-          <div role="alert" className="flex items-center gap-3 border-b bg-red-50 px-4 py-2 text-sm text-red-800">
-            {errors.at(-1)}
-            <Button size="xs" variant="ghost" onClick={() => queryClient.getMutationCache().clear()}>
-              Dismiss
-            </Button>
-          </div>
+          <ErrorBanner message={errors.at(-1)!} onDismiss={() => queryClient.getMutationCache().clear()} />
         ) : null}
         <div className="min-h-0 flex-1">
           <Outlet />

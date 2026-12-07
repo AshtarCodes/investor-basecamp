@@ -1,15 +1,15 @@
 // The Scenario builder strip: removable chips for SPY moves and IV Shifts, the points/percent
 // toggle, the days-forward stepper, and one beta input per Underlying (ticket 09: beta lives in
-// the builder, amber when overridden, with a reset to the regression). Each control calls one
-// edit; the page saves it and the Shock list prices again.
+// the builder, amber when overridden, with a reset to the regression). An edit shows at once;
+// edits made in quick succession are sent as one after a pause (spec decision 5: priced after
+// each edit, debounced), and the Shock list prices again.
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '#/components/ui/button.tsx'
-import { formatIvShift, formatMove, parseList } from '#/lib/format.ts'
+import { formatIvShift, formatMove, type IvShiftMode, parseList } from '#/lib/format.ts'
 import { cn } from '#/lib/utils.ts'
 
-type IvShiftMode = 'absolute' | 'proportional'
 
 export interface ScenarioFields {
   name: string
@@ -25,11 +25,14 @@ interface BetaUsed {
   source: 'override' | 'computed' | 'missing'
 }
 
+type ScenarioChange = Partial<Omit<ScenarioFields, 'name'>>
+
 export interface BuilderProps {
   scenario: ScenarioFields
   /** By Underlying: the beta each Shock used. */
   betas: Readonly<Record<string, BetaUsed>>
-  onEdit: (change: Partial<Omit<ScenarioFields, 'name'>>) => void
+  /** The edits made since the last pause, merged into one change. */
+  onEdit: (change: ScenarioChange) => void
   /** A number overrides the beta in this Scenario; null resets it to the regression. */
   onBeta: (underlying: string, beta: number | null) => void
 }
@@ -41,7 +44,47 @@ function isBenchmark(symbol: string) {
 
 const DAYS_STEP = 7
 
-export function ScenarioBuilder({ scenario, betas, onEdit, onBeta }: BuilderProps) {
+/** How long the builder waits after an edit for another before sending them. */
+const EDIT_PAUSE = 400
+
+/**
+ * The Scenario as edited so far, and an `edit` that merges a change into the edits waiting to be
+ * sent. They go together once no edit has come for `EDIT_PAUSE`, or when the builder unmounts.
+ */
+function useDebouncedEdits(scenario: ScenarioFields, onEdit: BuilderProps['onEdit']) {
+  const [waiting, setWaiting] = useState<ScenarioChange>({})
+  const waitingRef = useRef<ScenarioChange>({})
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const onEditRef = useRef(onEdit)
+  useEffect(() => {
+    onEditRef.current = onEdit
+  }, [onEdit])
+
+  const send = () => {
+    clearTimeout(timer.current)
+    const change = waitingRef.current
+    waitingRef.current = {}
+    if (Object.keys(change).length === 0) return
+    setWaiting({})
+    onEditRef.current(change)
+  }
+  const sendRef = useRef(send)
+  useEffect(() => {
+    sendRef.current = send
+  })
+  useEffect(() => () => sendRef.current(), [])
+
+  const edit = (change: ScenarioChange) => {
+    waitingRef.current = { ...waitingRef.current, ...change }
+    setWaiting(waitingRef.current)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(send, EDIT_PAUSE)
+  }
+  return [{ ...scenario, ...waiting }, edit] as const
+}
+
+export function ScenarioBuilder({ scenario: saved, betas, onEdit: save, onBeta }: BuilderProps) {
+  const [scenario, onEdit] = useDebouncedEdits(saved, save)
   const betaSymbols = Object.keys(betas)
     .filter((s) => !isBenchmark(s))
     .toSorted()
