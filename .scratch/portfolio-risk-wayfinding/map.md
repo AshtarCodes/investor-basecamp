@@ -10,7 +10,7 @@ A v1 spec at `.scratch/portfolio-risk/spec.md` plus numbered implementation issu
 
 ✅ Done · 🔄 In progress · 🟢 Ready to start · 🙋 Ready, needs you · ⛔ Blocked · ❔ Needs triage · 🚫 Out of scope
 
-Updated 2026-12-07. **Build:** ✅ 6 · 🔄 1. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
+Updated 2026-12-07. **Build:** ✅ 7. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
 
 ### Build: the v1 spec's issues
 
@@ -24,11 +24,18 @@ In build order. Spec: [`.scratch/portfolio-risk/spec.md`](../portfolio-risk/spec
 | ✅ | 04 | [Market inputs and beta](../portfolio-risk/issues/04-market-inputs-and-beta.md) | nothing |
 | ✅ | 05 | [Pricing service](../portfolio-risk/issues/05-pricing-service.md) | nothing |
 | ✅ | 06 | [Promote the UI and remove the prototype](../portfolio-risk/issues/06-promote-the-ui.md) | nothing |
-| 🔄 | 07 | [End-to-end flow](../portfolio-risk/issues/07-end-to-end-flow.md) | nothing |
+| ✅ | 07 | [End-to-end flow](../portfolio-risk/issues/07-end-to-end-flow.md) | nothing |
 
 ### Decided while you were away
 
 Calls the build made where the spec was unclear. Reverse any of them by telling the next session.
+
+**End-to-end flow**
+- Fixture Account …001: NLV $19,467. A fresh risk-reduction copy: $19,466 (priced from marks, half a cent under Schwab's snapshot). After adding 10 × IREN 15 Jan 27 25 Put: Cash $412.66 → −$4,017, NLV still $19,466.
+- The test proves no Schwab call two ways: the dev server is preloaded with a guard that refuses and logs any `fetch` off this machine (the log must be empty), and the browser aborts any off-localhost request. The Treasury curve comes from the engine's fixtures.
+- The spec signs in through the UI as a shared test user (`e2e/support/user.ts`) rather than reusing stored state, since the issue says "sign in".
+- The spec asserts fixture-driven literals (77 Shocks, $19,467/$19,466); a fixture change will need them updated.
+- Verified on the installed Chromium headless shell 1228 only. After `pnpm exec playwright install chromium`, run `pnpm e2e`.
 
 **Promote the UI and remove the prototype**
 - ⚠️ Adding a Hypothetical Trade didn't touch Cash, so buying 10 puts raised the copy's NLV by their premium. Now a trade debits Cash by its Total Cost (a sale credits it), and removing it reverses that. (Orchestrator's call; built in End-to-end flow.)
