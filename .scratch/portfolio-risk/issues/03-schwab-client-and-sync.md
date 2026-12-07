@@ -1,6 +1,6 @@
 # Schwab client, fixtures, and Sync
 
-Status: ready-for-agent
+Status: done
 Blocked by: [Pull real Schwab payloads](../../portfolio-risk-wayfinding/issues/05-pull-real-schwab-payloads.md) (the sync facts), [02](02-domain-schema.md)
 
 ## What

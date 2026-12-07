@@ -128,3 +128,51 @@ export function copyPortfolio(
     return copy
   })
 }
+
+type AccountPosition = Omit<
+  typeof position.$inferInsert,
+  'id' | 'userId' | 'portfolioId' | 'hypothetical' | 'createdAt'
+>
+type SnapshotBalances = Omit<typeof snapshot.$inferInsert, 'id' | 'userId' | 'portfolioId' | 'takenAt'>
+
+/**
+ * Records one Sync of an Account: finds it by its Schwab account hash, or
+ * creates it under `name`; replaces its Positions; sets its Cash and last
+ * synced time; and adds a Snapshot of its balances. Call it inside the Sync's
+ * transaction, once per Account.
+ */
+export function recordAccountSync(
+  db: Db,
+  userId: string,
+  account: {
+    schwabAccountHash: string
+    name: string
+    positions: AccountPosition[]
+    balances: SnapshotBalances
+  },
+  syncedAt: Date,
+) {
+  const { schwabAccountHash, positions, balances } = account
+  const existing = db
+    .select({ id: portfolio.id, name: portfolio.name })
+    .from(portfolio)
+    .where(and(eq(portfolio.userId, userId), eq(portfolio.schwabAccountHash, schwabAccountHash)))
+    .get()
+  const { id: portfolioId, name } =
+    existing ?? createPortfolio(db, userId, { kind: 'account', name: account.name, schwabAccountHash })
+
+  db.delete(position).where(eq(position.portfolioId, portfolioId)).run()
+  if (positions.length) {
+    db.insert(position)
+      .values(positions.map((p) => ({ ...p, userId, portfolioId })))
+      .run()
+  }
+  db.update(portfolio)
+    .set({ cash: balances.cash, lastSyncedAt: syncedAt })
+    .where(eq(portfolio.id, portfolioId))
+    .run()
+  db.insert(snapshot)
+    .values({ ...balances, userId, portfolioId, takenAt: syncedAt })
+    .run()
+  return { portfolioId, name, created: !existing }
+}

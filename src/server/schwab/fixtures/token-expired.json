@@ -1,0 +1,10 @@
+{
+  "errors": [
+    {
+      "id": "00000000-0000-0000-0000-000000000401",
+      "status": "401",
+      "title": "Unauthorized",
+      "detail": "The access token is expired or invalid."
+    }
+  ]
+}
