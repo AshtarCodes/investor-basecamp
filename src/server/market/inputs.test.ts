@@ -53,8 +53,8 @@ function inputsAt(now: string, engine: PricingEngine, options: string[], equitie
 
 test('an equity option maps to an American contract at its Mark, with every input sourced', async () => {
   const { engine, asked } = fakeEngine()
-  // The IREN Jan 2027 35 call was quoted at 14:05:52 UTC; four minutes later it is fresh.
-  const now = '2026-10-23T14:10:00.000Z'
+  // The IREN Jan 2027 35 call was quoted at 14:45:52 UTC; four minutes later it is fresh.
+  const now = '2026-10-26T14:50:00.000Z'
 
   const { options } = await inputsAt(now, engine, ['IREN  270115C00035000'])
 
@@ -62,7 +62,7 @@ test('an equity option maps to an American contract at its Mark, with every inpu
     ok: true,
     underlying: 'IREN',
     multiplier: 100,
-    quoteTime: '2026-10-23T14:05:52.527Z',
+    quoteTime: '2026-10-26T14:45:52.527Z',
     request: {
       contract: { root: 'IREN', expiry: '2027-01-15', strike: 35, right: 'call', exercise: 'american' },
       valuation: now,
@@ -140,17 +140,31 @@ test('an index option is European on a parity forward from the chain call and pu
 
 test("a quote more than 30 minutes older than the fetch's newest is refused, and only that option", async () => {
   const { engine } = fakeEngine({ forward: { value: 772.3, from: 'parity-forward' } })
-  // The IREN Jan 35 call was quoted on 2026-10-23 at 14:05:52.5 UTC; the XSP 768 put on
-  // 2026-10-26 at 14:49:09.2, three days later. The market's "as of" is the newest quote, not the
-  // wall clock, so the IREN call is stale against the XSP put however late `now` is.
+  // The IREN Jan 35 call's quote is aged to the previous session, 2026-10-23 at 14:45:52.5 UTC;
+  // the XSP 768 put was quoted on 2026-10-26 at 14:49:09.2. The market's "as of" is the newest
+  // quote, not the wall clock, so the IREN call is stale against the XSP put however late `now` is.
   const now = '2026-12-07T12:00:00.000Z'
+  const fixture = createFixtureSchwabClient()
+  const schwab = {
+    ...fixture,
+    async quotes(symbols: readonly string[], fields?: Parameters<typeof fixture.quotes>[1]) {
+      const found = await fixture.quotes(symbols, fields)
+      const iren = found['IREN  270115C00035000']?.quote
+      if (iren?.quoteTime) iren.quoteTime -= 3 * 24 * 60 * 60_000
+      return found
+    },
+  }
 
-  const fetched = await inputsAt(now, engine, ['IREN  270115C00035000', 'XSP   261218P00768000'])
+  const fetched = await marketInputs(
+    { schwab, engine },
+    { options: ['IREN  270115C00035000', 'XSP   261218P00768000'], equities: [] },
+    new Date(now),
+  )
 
   expect(fetched.options['IREN  270115C00035000']).toEqual({
     ok: false,
     reason: 'stale-quote',
-    message: "the option quote is 4363 minutes older than the newest quote (the market may have been closed)",
+    message: "the option quote is 4323 minutes older than the newest quote (the market may have been closed)",
   })
   expect(fetched.options['XSP   261218P00768000']).toEqual(expect.objectContaining({ ok: true }))
   expect(fetched.asOf).toBe('2026-10-26T14:49:09.222Z')
@@ -160,32 +174,34 @@ test("a quote more than 30 minutes older than the fetch's newest is refused, and
 
 test('quotes within 30 minutes of the newest are fresh, however old they are by the clock', async () => {
   const { engine } = fakeEngine()
-  // The three IREN options were quoted between 14:05:52.5 and 14:06:04.6 UTC on 2026-10-23.
+  // The three IREN options were quoted between 14:45:52.5 and 14:46:04.6 UTC on 2026-10-26, and
+  // the SATA put at 14:37:18.5: just under 9 minutes apart.
   const fetched = await inputsAt('2026-12-07T12:00:00.000Z', engine, [
     'IREN  270115C00035000',
     'IREN  280121C00060000',
     'IREN  261120P00021000',
+    'SATA  261120P00095000',
   ])
 
-  expect(Object.values(fetched.options).map((o) => o.ok)).toEqual([true, true, true])
-  expect(fetched.asOf).toBe('2026-10-23T14:06:04.605Z')
+  expect(Object.values(fetched.options).map((o) => o.ok)).toEqual([true, true, true, true])
+  expect(fetched.asOf).toBe('2026-10-26T14:46:04.605Z')
 })
 
 test('with no option quotes the "as of" is the newest equity quote, and null with none', async () => {
   const { engine } = fakeEngine()
 
-  const equities = await inputsAt('2026-10-23T14:10:00Z', engine, [], ['IREN', 'SPY', '$XSP'])
-  const nothing = await inputsAt('2026-10-23T14:10:00Z', engine, [], [])
+  const equities = await inputsAt('2026-10-26T14:50:00Z', engine, [], ['IREN', 'SPY', '$XSP'])
+  const nothing = await inputsAt('2026-10-26T14:50:00Z', engine, [], [])
 
-  // SPY's quote, 23:59:58.653 UTC, is newer than IREN's; $XSP has no quoteTime.
-  expect(equities.asOf).toBe('2026-10-23T23:59:58.653Z')
+  // SPY's quote, 14:48:58.653 UTC, is newer than IREN's; $XSP has no quoteTime.
+  expect(equities.asOf).toBe('2026-10-26T14:48:58.653Z')
   expect(nothing.asOf).toBeNull()
 })
 
 test('an option Schwab has no quote for, or that is not an OCC symbol, is refused', async () => {
   const { engine } = fakeEngine()
 
-  const { options } = await inputsAt('2026-10-23T14:10:00Z', engine, ['IREN  270115C00099000', 'IREN 35C'])
+  const { options } = await inputsAt('2026-10-26T14:50:00Z', engine, ['IREN  270115C00099000', 'IREN 35C'])
 
   expect(options['IREN  270115C00099000']).toEqual(
     expect.objectContaining({ ok: false, reason: 'no-quote' }),
@@ -228,9 +244,9 @@ test('a payer with no quarterly schedule gets a continuous yield from divYield, 
   const { engine, asked } = fakeEngine({
     dividends: { rule: 'needs-continuous-yield', dividends: [], rolled_forward: false },
   })
-  // SATA's put was quoted at 14:47:18 UTC on 2026-10-23. SATA reports divFreq 0 and a 13.24694%
+  // SATA's put was quoted at 14:37:18 UTC on 2026-10-26. SATA reports divFreq 0 and a 13.24694%
   // yield.
-  const now = '2026-10-23T15:00:00.000Z'
+  const now = '2026-10-26T14:50:00.000Z'
 
   const { options } = await inputsAt(now, engine, ['SATA  261120P00095000'])
 
@@ -255,7 +271,7 @@ test("with no Treasury curve the rate is the chain's interestRate, flagged", asy
     rate: { value: 0.04043, from: 'schwab-chain-fallback', curveDate: null },
   })
 
-  const { options } = await inputsAt('2026-10-23T14:10:00Z', engine, ['IREN  270115C00035000'])
+  const { options } = await inputsAt('2026-10-26T14:50:00Z', engine, ['IREN  270115C00035000'])
 
   const iren = options['IREN  270115C00035000']
   if (!iren?.ok) throw new Error(`refused: ${JSON.stringify(iren)}`)
@@ -270,7 +286,7 @@ test('with no curve and no fallback the options are refused, not the call', asyn
     new PricingError('rate_unavailable', 'no Treasury curve and no fallback'),
   )
 
-  const { options } = await inputsAt('2026-10-23T14:10:00Z', engine, ['IREN  270115C00035000'])
+  const { options } = await inputsAt('2026-10-26T14:50:00Z', engine, ['IREN  270115C00035000'])
 
   expect(options['IREN  270115C00035000']).toEqual({
     ok: false,
@@ -282,10 +298,10 @@ test('with no curve and no fallback the options are refused, not the call', asyn
 test('equities are priced at their Mark, and an index at its last price', async () => {
   const { engine } = fakeEngine()
 
-  const { equities } = await inputsAt('2026-10-23T14:10:00Z', engine, [], ['SPY', '$XSP', 'NOPE'])
+  const { equities } = await inputsAt('2026-10-26T14:50:00Z', engine, [], ['SPY', '$XSP', 'NOPE'])
 
   expect(equities).toEqual({
-    SPY: { ok: true, price: { value: 761.11, from: 'schwab-mark' }, quoteTime: '2026-10-23T23:59:58.653Z' },
+    SPY: { ok: true, price: { value: 761.11, from: 'schwab-mark' }, quoteTime: '2026-10-26T14:48:58.653Z' },
     $XSP: { ok: true, price: { value: 768.78, from: 'schwab-last-price' }, quoteTime: null },
     NOPE: { ok: false, reason: 'no-quote', message: 'Schwab has no price for "NOPE"' },
   })
@@ -306,7 +322,7 @@ test('an option quote with a zero quoteTime is refused as of unknown age', async
   const { options, asOf } = await marketInputs(
     { schwab, engine },
     { options: ['IREN  270115C00035000'], equities: [] },
-    new Date('2026-10-23T14:10:00Z'),
+    new Date('2026-10-26T14:50:00Z'),
   )
 
   expect(options['IREN  270115C00035000']).toEqual(expect.objectContaining({ ok: false, reason: 'stale-quote' }))

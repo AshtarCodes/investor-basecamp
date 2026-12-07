@@ -17,8 +17,8 @@ import { addTradeAtMark, compare, createShockListCache, portfolioValues, shockLi
 // plumbing around the worker is under test here. `service.engine.test.ts` runs the real worker.
 // Expected values are read by hand off `src/server/schwab/fixtures/`.
 
-// The IREN option quotes are from 14:05 to 14:06 UTC on 2026-10-23.
-const NOW = new Date('2026-10-23T14:10:00Z')
+// The IREN option quotes are from 14:45 to 14:46 UTC on 2026-10-26.
+const NOW = new Date('2026-10-26T14:50:00Z')
 
 const GREEKS = { delta: 0.4, gamma: 0.03, theta: -0.03, vega: 0.05, rho: 0.02 }
 
@@ -137,7 +137,7 @@ test("an Account's values: Marks and quotes, P/L against Total Cost, NLV from it
       // Not borrowing: no Margin Cushion.
       marginCushion: null,
       marginCallLevel: null,
-      asOf: '2026-10-23T14:05:57.596Z',
+      asOf: '2026-10-26T14:45:57.596Z',
       valuation: NOW.toISOString(),
     }),
   )
@@ -172,12 +172,13 @@ test("a borrowing Account's Margin Cushion and margin-call level come from its S
   expect(values.nlv).toBe(13_590.89)
   expect(values.marginCushion).toBeCloseTo(6.748_792_9, 6)
   expect(values.marginCallLevel).toBeCloseTo(12_673.669, 3)
-  // The XSP put was quoted on 2026-10-26, three days after the IREN put, so the IREN put's quote
-  // is stale against the market's "as of" and it is listed unpriced, alone.
+  // Every option quote is from one session: the market's "as of" is the XSP put's, and the IREN
+  // put, quoted three minutes earlier, is priced too.
   expect(values.asOf).toBe('2026-10-26T14:49:09.222Z')
-  expect(values.unpriced).toEqual([
-    expect.objectContaining({ instrument: 'IREN  261120P00021000', reason: 'stale-quote' }),
-  ])
+  expect(values.unpriced).toEqual([])
+  expect(values.underlyings.flatMap((u) => u.positions.map((p) => p.instrument))).toContain(
+    'IREN  261120P00021000',
+  )
 })
 
 test("a Simulated Portfolio's NLV is its Cash plus its priced Positions' market value", async () => {
@@ -278,7 +279,7 @@ test('a Shock list is priced once per Portfolio, Scenario and market data, until
   // A rename shows, and a new New York day prices again even on the same market data.
   editScenario(db, me, scenario.id, { name: 'Crash' })
   expect((await shockList(deps, me, copy.id, scenario.id, NOW)).scenario.name).toBe('Crash')
-  await shockList(deps, me, copy.id, scenario.id, new Date('2026-10-24T14:10:00Z'))
+  await shockList(deps, me, copy.id, scenario.id, new Date('2026-10-27T14:50:00Z'))
   expect(asked.batch).toBe(4)
 })
 
