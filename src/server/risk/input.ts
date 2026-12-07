@@ -122,6 +122,8 @@ export const tradeInput = (input: unknown) => {
   }
 }
 
+export const symbolInput = (input: unknown) => ({ symbol: text(fields(input), 'symbol') })
+
 export const removeTradeInput = (input: unknown) => {
   const f = fields(input)
   return { portfolioId: text(f, 'portfolioId'), positionId: text(f, 'positionId') }

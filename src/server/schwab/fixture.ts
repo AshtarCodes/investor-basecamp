@@ -18,8 +18,15 @@ import type { SchwabAccount } from './types.ts'
 // Holdings: IREN, SPY and SATA shares, IREN calls (long and short), a short
 // IREN put, a long XSP put, and SWVXX (a MUTUAL_FUND, which v1 cannot price).
 // Quotes: IREN, SPY, SATA, $XSP, and every option held plus the XSP 768 call, the SPY Jan 2027
-// 765 call and the SATA Nov 2026 95 put. No option quote was captured for those last two: each
-// is its chain row's fields under a quote's names, with the chain's underlyingPrice.
+// 765 call, the SATA Nov 2026 95 put and every IREN put in the IREN chain. No option quote was
+// captured for the SPY call, the SATA put or the IREN puts not held: each is its chain row's
+// fields under a quote's names, with the chain's underlyingPrice.
+//
+// Times: the captures span 2026-10-22 to 26, so every quote and trade time in quotes and chains
+// is shifted, prices untouched, into one session on FIXTURE_NOW's day: each Underlying's quotes
+// keep their spacing (IREN +3 days 40 min, SATA +3 days −10 min, the SPY share quote to 14:48:58),
+// then every time is held between the 13:30 UTC open and 14:49:10. So no fixture quote is stale
+// against another, and candles keep their capture dates.
 // Chains: IREN, SATA, $XSP and SPY. Price history: IREN, SPY (252 daily
 // candles) and SATA (239), daily; a weekly or monthly query gets them rolled up.
 //

@@ -1,6 +1,6 @@
 # Promote the UI and remove the prototype
 
-Status: ready-for-agent
+Status: done
 Blocked by: [05](05-pricing-service.md)
 
 ## What

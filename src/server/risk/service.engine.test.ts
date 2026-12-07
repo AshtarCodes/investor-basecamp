@@ -33,8 +33,8 @@ afterAll(async () => {
   rmSync(cache, { recursive: true })
 })
 
-// Account …001's IREN options were quoted at 14:05 to 14:06 UTC on 2026-10-23.
-const NOW = new Date('2026-10-23T14:10:00Z')
+// Account …001's IREN options were quoted at 14:45 to 14:46 UTC on 2026-10-26.
+const NOW = new Date('2026-10-26T14:50:00Z')
 
 async function synced(schwab: SchwabClient = createFixtureSchwabClient()) {
   const db = createTestDb()
@@ -166,7 +166,7 @@ test("portfolio values carry each option's Mark-implied IV and Greeks", { tags: 
  */
 async function chainQuotingClient() {
   const fixture = createFixtureSchwabClient()
-  const quoteTime = Date.parse('2026-10-23T14:06:00Z')
+  const quoteTime = Date.parse('2026-10-26T14:46:00Z')
   const made = new Map<string, SchwabQuote>()
   for (const underlying of ['IREN', 'SATA']) {
     const chain = await fixture.chain({ symbol: underlying })
