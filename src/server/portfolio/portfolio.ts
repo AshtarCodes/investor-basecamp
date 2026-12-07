@@ -109,6 +109,7 @@ export function copyPortfolio(
             instrument: p.instrument,
             underlying: p.underlying,
             assetType: p.assetType,
+            schwabAssetType: p.schwabAssetType,
             quantity: p.quantity,
             multiplier: p.multiplier,
             totalCost: p.totalCost,

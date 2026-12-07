@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c40112d5-0583-4d0f-8a2e-a6bfb25a19c1",
+  "id": "72e03c1b-9364-40a4-b443-1e42408b83b1",
   "prevId": "42bbe049-bcf5-4de4-9507-1770bdacf220",
   "tables": {
     "account": {
@@ -627,6 +627,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "schwab_asset_type": {
+          "name": "schwab_asset_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "quantity": {
           "name": "quantity",
           "type": "real",
@@ -1084,8 +1091,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "equity": {
-          "name": "equity",
+        "schwab_equity": {
+          "name": "schwab_equity",
           "type": "real",
           "primaryKey": false,
           "notNull": false,
@@ -1094,6 +1101,20 @@
         "maintenance_requirement": {
           "name": "maintenance_requirement",
           "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "maintenance_call": {
+          "name": "maintenance_call",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "is_in_call": {
+          "name": "is_in_call",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

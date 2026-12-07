@@ -36,6 +36,7 @@ CREATE TABLE `position` (
 	`instrument` text NOT NULL,
 	`underlying` text NOT NULL,
 	`asset_type` text NOT NULL,
+	`schwab_asset_type` text,
 	`quantity` real NOT NULL,
 	`multiplier` real DEFAULT 1 NOT NULL,
 	`total_cost` real NOT NULL,
@@ -100,8 +101,10 @@ CREATE TABLE `snapshot` (
 	`taken_at` integer NOT NULL,
 	`net_liquidation_value` real NOT NULL,
 	`cash` real NOT NULL,
-	`equity` real,
+	`schwab_equity` real,
 	`maintenance_requirement` real,
+	`maintenance_call` real,
+	`is_in_call` integer,
 	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`portfolio_id`) REFERENCES `portfolio`(`id`) ON UPDATE no action ON DELETE cascade
 );

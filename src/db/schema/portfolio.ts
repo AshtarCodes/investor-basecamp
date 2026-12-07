@@ -25,10 +25,20 @@ const userId = () =>
     .notNull()
     .references(() => user.id, { onDelete: 'cascade' })
 
+// The Portfolio a child row belongs to; deleting the Portfolio deletes it.
+const portfolioId = () =>
+  text('portfolio_id')
+    .notNull()
+    .references((): AnySQLiteColumn => portfolio.id, { onDelete: 'cascade' })
+
 const createdAt = () =>
   integer('created_at', { mode: 'timestamp_ms' })
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .notNull()
+
+export const IV_SHIFT_MODES = ['absolute', 'proportional'] as const
+export const BETA_LOOKBACKS = ['daily-1y', 'weekly-2y', 'monthly-5y'] as const
+export const SETTING_SCOPES = ['global', 'portfolio', 'underlying'] as const
 
 export const portfolio = sqliteTable(
   'portfolio',
@@ -69,9 +79,7 @@ export const position = sqliteTable(
   {
     id: id(),
     userId: userId(),
-    portfolioId: text('portfolio_id')
-      .notNull()
-      .references(() => portfolio.id, { onDelete: 'cascade' }),
+    portfolioId: portfolioId(),
     // OCC symbol for an option (`IREN  270115C00025000`), ticker otherwise.
     instrument: text('instrument').notNull(),
     // The Underlying's symbol. An equity Position's Underlying is itself.
@@ -80,6 +88,9 @@ export const position = sqliteTable(
     assetType: text('asset_type', {
       enum: ['equity', 'option', 'unpriced'],
     }).notNull(),
+    // Schwab's assetType as reported (`EQUITY`, `MUTUAL_FUND`, ...), so an
+    // unpriced Position can say what it is. Null for a hand-added Position.
+    schwabAssetType: text('schwab_asset_type'),
     // Signed: negative when short. Contracts for options, shares otherwise.
     quantity: real('quantity').notNull(),
     multiplier: real('multiplier').notNull().default(1),
@@ -103,15 +114,17 @@ export const snapshot = sqliteTable(
   {
     id: id(),
     userId: userId(),
-    portfolioId: text('portfolio_id')
-      .notNull()
-      .references(() => portfolio.id, { onDelete: 'cascade' }),
+    portfolioId: portfolioId(),
     takenAt: integer('taken_at', { mode: 'timestamp_ms' }).notNull(),
     netLiquidationValue: real('net_liquidation_value').notNull(),
     cash: real('cash').notNull(),
-    // Margin Cushion inputs, from Schwab's currentBalances.
-    equity: real('equity'),
+    // Margin Cushion inputs, as Schwab's currentBalances reports them:
+    // `equity` (Net Liquidation Value less long option value),
+    // `maintenanceRequirement`, `maintenanceCall` and `isInCall`.
+    schwabEquity: real('schwab_equity'),
     maintenanceRequirement: real('maintenance_requirement'),
+    maintenanceCall: real('maintenance_call'),
+    isInCall: integer('is_in_call', { mode: 'boolean' }),
   },
   (table) => [
     index('snapshot_userId_idx').on(table.userId),
@@ -126,9 +139,7 @@ export const lossThreshold = sqliteTable(
   {
     id: id(),
     userId: userId(),
-    portfolioId: text('portfolio_id')
-      .notNull()
-      .references(() => portfolio.id, { onDelete: 'cascade' }),
+    portfolioId: portfolioId(),
     underlying: text('underlying'),
     // `percent` is percent of Net Liquidation Value.
     unit: text('unit', { enum: ['dollars', 'percent'] }).notNull(),
@@ -152,17 +163,13 @@ export const scenario = sqliteTable(
   {
     id: id(),
     userId: userId(),
-    portfolioId: text('portfolio_id')
-      .notNull()
-      .references(() => portfolio.id, { onDelete: 'cascade' }),
+    portfolioId: portfolioId(),
     name: text('name').notNull(),
     // Percent, as shown: -7.5 is a 7.5% fall in SPY.
     spyMoves: text('spy_moves', { mode: 'json' }).$type<number[]>().notNull(),
     // Vol points or percent of each contract's IV, by ivShiftMode.
     ivShifts: text('iv_shifts', { mode: 'json' }).$type<number[]>().notNull(),
-    ivShiftMode: text('iv_shift_mode', {
-      enum: ['absolute', 'proportional'],
-    }).notNull(),
+    ivShiftMode: text('iv_shift_mode', { enum: IV_SHIFT_MODES }).notNull(),
     daysForward: integer('days_forward').notNull().default(0),
     createdAt: createdAt(),
   },
@@ -199,9 +206,7 @@ export const setting = sqliteTable(
   {
     id: id(),
     userId: userId(),
-    scope: text('scope', {
-      enum: ['global', 'portfolio', 'underlying'],
-    }).notNull(),
+    scope: text('scope', { enum: SETTING_SCOPES }).notNull(),
     portfolioId: text('portfolio_id').references(() => portfolio.id, {
       onDelete: 'cascade',
     }),
@@ -238,9 +243,7 @@ export const underlyingBeta = sqliteTable(
     id: id(),
     userId: userId(),
     symbol: text('symbol').notNull(),
-    lookback: text('lookback', {
-      enum: ['daily-1y', 'weekly-2y', 'monthly-5y'],
-    }).notNull(),
+    lookback: text('lookback', { enum: BETA_LOOKBACKS }).notNull(),
     beta: real('beta').notNull(),
     fallback: text('fallback', { enum: ['daily', 'one'] }),
     // The trading day it was computed for, `YYYY-MM-DD`.

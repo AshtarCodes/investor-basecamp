@@ -1,6 +1,12 @@
 import { and, eq, isNull } from 'drizzle-orm'
 
-import { portfolio, setting } from '#/db/schema/index.ts'
+import {
+  BETA_LOOKBACKS,
+  IV_SHIFT_MODES,
+  portfolio,
+  SETTING_SCOPES,
+  setting,
+} from '#/db/schema/index.ts'
 import type { Db } from '#/db/types.ts'
 
 // Each setting declares the scopes it allows, its values, and the value that
@@ -8,14 +14,14 @@ import type { Db } from '#/db/types.ts'
 const SETTINGS = {
   // The beta regression's preset: daily over 1 year, weekly over 2, monthly over 5.
   betaLookback: {
-    scopes: ['global', 'portfolio', 'underlying'],
-    values: ['daily-1y', 'weekly-2y', 'monthly-5y'],
+    scopes: SETTING_SCOPES,
+    values: BETA_LOOKBACKS,
     default: 'daily-1y',
   },
   // How an IV Shift applies: added vol points, or a percent of the contract's IV.
   ivShiftMode: {
-    scopes: ['global', 'portfolio', 'underlying'],
-    values: ['absolute', 'proportional'],
+    scopes: SETTING_SCOPES,
+    values: IV_SHIFT_MODES,
     default: 'absolute',
   },
   // What Shock P/L is shown from. Display only: Loss Thresholds always use market value.
