@@ -40,7 +40,7 @@ type PositionRow = typeof position.$inferSelect
 type Portfolio = NonNullable<ReturnType<typeof getPortfolio>>
 
 /** A Position the service could not price this time, and why. It adds nothing to any value. */
-export interface UnpricedPosition {
+interface UnpricedPosition {
   id: string
   instrument: string
   underlying: string
