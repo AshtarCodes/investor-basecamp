@@ -13,7 +13,7 @@ An Account's complete holdings at one moment. A Position missing from a later Sn
 _Avoid_: Import, sync result
 
 **Simulated Portfolio**:
-A named, editable set of Positions and cash that no Account owns. It starts empty, as a copy of another Portfolio, or from a screenshot, and is independent of its source from then on.
+A named, editable set of Positions and cash that no Account owns. It starts empty or as a copy of another Portfolio, and is independent of its source from then on.
 _Avoid_: Paper portfolio, what-if portfolio, model portfolio
 
 **Portfolio**:

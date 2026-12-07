@@ -31,15 +31,15 @@ A v1 spec at `.scratch/portfolio-risk/spec.md` plus numbered implementation issu
 - [Engine worker review fixes](issues/19-engine-worker-review-fixes.md): the 2026-10-25 review's nine findings. A dead worker no longer leaks its pool, NaN and Infinity are `invalid_request`, a Shock's own flags (such as `dividend_not_in_life`) are reported, and a pool process that dies between requests is replaced without failing the next batch. A SIGTERM during the first ~0.2 s, while QuantLib imports, exits -15 and leaks nothing; the server treats it as a clean stop when it sent the signal.
 - [Re-run of the ANALYTICAL probe in market hours](issues/15-rerun-analytical-probe-in-market-hours.md): run Monday 2026-10-26, 09:48 to 09:51 ET (inside the first 15 minutes, by the user's choice), on SPY, SPX and XSP. Both gaps survive live quotes: Schwab's IV sits 1.5 to 2 vol points below the IV of its own mark and jumps between adjacent strikes, and the default theoretical is 0.6 to 0.9 below Black-Scholes at Schwab's displayed inputs. The default theoretical still implies about 0.04%; `ANALYTICAL` honours a passed rate. SPX and XSP theoreticals are European. The cross-check in ticket 14 uses `ANALYTICAL` with our inputs, never the default theoretical.
 - [What should the Scenario and Compare views look like?](issues/09-scenario-and-compare-views-prototype.md): Grid + curves. The builder (SPY moves, IV Shifts, days forward, beta overrides) and the worst Shock on top, then Grid and Risk curves tabs over one selected Shock with contributions by Underlying and Position. Beta overrides stay in v1, in the builder. Compare stacks both grids and their difference.
+- [How should v1 be sliced?](issues/22-how-should-v1-be-sliced.md): the spec and seven implementation issues in `.scratch/portfolio-risk/`. Engine host and schema first, then Schwab Sync, market inputs, pricing, the UI promoted with the prototype removed, and an end-to-end flow. The app keeps its own Schwab mapping in TypeScript; the engine's input builders become worker requests. Tailscale serving and the MCP tools come after.
 
 ## Not yet specified
 
-- **Sync mapping:** exactly how Schwab positions and balances become Snapshots and Positions (signs, multipliers, index option roots, unsupported asset types). Waits on the real payloads.
 - **Market data budget:** refresh cadence for quotes, chains, and price history, cache lifetimes, and staying under about 120 requests per minute with many Underlyings. Waits on the real payloads.
 - **Settings inventory:** which settings exist beyond beta lookback, IV shift mode, and the P/L baseline (for example the 15-minute sync age), and which scopes each allows. Comes into view as the prototypes surface what you want to change.
-- **Slicing v1:** the build order and issue boundaries for the spec (pure engines first, then persistence, Schwab, screenshots, views). Comes into view once the prototypes and Shock semantics settle.
 
 ## Out of scope
 
+- [Screenshot import](issues/10-screenshot-extraction-prototype.md): reading thinkorswim and schwab.com screenshots into a Simulated Portfolio. Dropped on 2026-12-07 because you no longer need it; Simulated Portfolios start empty or as a copy.
 - The v2 agentic flow that proposes hold, add, and trim rules from historical data, tuned by a prompt. A separate effort once v1 ships.
 - Strategy detection, Monte Carlo and VaR, correlated shocks and volatility skew, a combined view across Accounts, and futures, futures options, and mutual funds. Roadmap items beyond v1.

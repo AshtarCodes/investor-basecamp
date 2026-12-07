@@ -57,3 +57,5 @@ An **Observation** is a fact read off one or more Captures. Observations are che
 | Pricing hints | Chain **root** `interestRate` only (~4.03); contract rows **`interestRate` null**; DTE integer from `:suffix` in exp keys. |
 
 **Still human:** Fill TOS row for `IREN  270115C00055000` in observations (or waive). Optionally resolve comment that CLI lives on main vs throwaway branch. Then mark done and unblock [12](12-can-historical-data-calibrate-shocks.md).
+
+**2026-12-07:** The captures this asks for exist: 43 files under `.local/schwab/captures/` from 2026-10-23 on, including account numbers, accounts with positions, quotes, chains and price history. The answer can be written from them. It now also unblocks implementation issue [03 Schwab client, fixtures, and Sync](../../portfolio-risk/issues/03-schwab-client-and-sync.md), which absorbs the old "Sync mapping" fog.
