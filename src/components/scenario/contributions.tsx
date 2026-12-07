@@ -76,7 +76,7 @@ export function Contributions({
         ) : null}
         {side.list.unpriced.length ? (
           <p className="text-muted-foreground">
-            Left out of Shock P/L, unpriced:{side.list.unpriced.map((p) => instrumentLabel(p.instrument)).join(', ')}
+            Left out of Shock P/L, unpriced: {side.list.unpriced.map((p) => instrumentLabel(p.instrument)).join(', ')}
           </p>
         ) : null}
       </div>

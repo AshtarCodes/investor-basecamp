@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 import { OUTBOUND_LOG } from './support/offline.ts'
+import { E2E_USER } from './support/user.ts'
 
 // The v1 flow on Schwab fixtures (spec slice 7): sign in, find the Account's worst Shock over its
 // Loss Threshold in Scenario, start a risk-reduction pass, add an IREN put by OCC symbol, and see
@@ -13,6 +14,10 @@ test.use({ storageState: { cookies: [], origins: [] } })
 
 const ACCOUNT = 'Schwab …001'
 const PASS = `Risk-reduction pass on ${ACCOUNT}`
+// The Account's Snapshot NLV in the fixtures is 19,466.50. A fresh copy is worth what its Account
+// is, but from today's marks rather than Schwab's: 19,466.495, half a cent under, so it rounds down.
+const ACCOUNT_NLV = '$19,467'
+const COPY_NLV = '$19,466'
 const PRICING = { timeout: 30_000 }
 
 test('a breach found in Scenario clears in Compare after a risk-reduction pass adds a put', async ({
@@ -33,8 +38,8 @@ test('a breach found in Scenario clears in Compare after a risk-reduction pass a
   await test.step('sign in and land on the Account', async () => {
     await page.goto('/sign-in')
     await page.waitForLoadState('networkidle')
-    await page.getByLabel('Email').fill('e2e@example.com')
-    await page.getByLabel('Password').fill('e2e-password-123')
+    await page.getByLabel('Email').fill(E2E_USER.email)
+    await page.getByLabel('Password').fill(E2E_USER.password)
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 
     await expect(page).toHaveURL(/\/p\/[^/]+$/)
@@ -76,6 +81,7 @@ test('a breach found in Scenario clears in Compare after a risk-reduction pass a
   await test.step('start a risk-reduction pass from the Account', async () => {
     await views.getByRole('button', { name: 'Portfolio' }).click()
     await expect(page).toHaveURL(accountUrl)
+    await expect(page.getByLabel('Net Liquidation Value', { exact: true })).toHaveText(ACCOUNT_NLV)
     await page.getByRole('button', { name: 'Start risk-reduction pass' }).click()
 
     await expect(page).toHaveURL(/\/p\/[^/]+\/compare\?/)
@@ -90,7 +96,7 @@ test('a breach found in Scenario clears in Compare after a risk-reduction pass a
     await views.getByRole('button', { name: 'Portfolio' }).click()
     // A fresh copy is worth what its Account is.
     const nlv = page.getByLabel('Net Liquidation Value', { exact: true })
-    await expect(nlv).toHaveText('$19,466')
+    await expect(nlv).toHaveText(COPY_NLV)
     await page.getByRole('button', { name: 'Add Position ⌘K' }).click()
     const dialog = page.getByRole('dialog', { name: 'Add Position' })
     await dialog.getByLabel('Contract or symbol').fill('IREN 270115P00025000')
@@ -99,9 +105,9 @@ test('a breach found in Scenario clears in Compare after a risk-reduction pass a
 
     await expect(dialog).toBeHidden()
     await expect(page.getByRole('listitem', { name: 'IREN 15 Jan 27 25 Put' })).toBeVisible(PRICING)
-    // Bought at its Mark, 4.43: Cash pays the 4,430, so NLV holds.
-    await expect(page.getByText('−$4,017')).toBeVisible()
-    await expect(nlv).toHaveText('$19,466')
+    // Bought at its Mark, 4.43: Cash (412.66) pays the 4,430, so NLV holds.
+    await expect(page.getByRole('complementary', { name: 'Holdings' }).getByText('−$4,017')).toBeVisible()
+    await expect(nlv).toHaveText(COPY_NLV)
   })
 
   await test.step("see the Account's worst breach clear in Compare's difference grid", async () => {
@@ -109,15 +115,16 @@ test('a breach found in Scenario clears in Compare after a risk-reduction pass a
 
     const difference = page.getByRole('table', { name: `Difference (${PASS} − ${ACCOUNT})` })
     await expect(
-      difference.getByRole('button', { name: new RegExp(`^${escape(worstLabel)}: \\+.*, breach cleared in ${escape(PASS)}$`) }),
+      difference.getByRole('button', { name: new RegExp(`^${escapeRegExp(worstLabel)}: \\+.*, breach cleared in ${escapeRegExp(PASS)}$`) }),
     ).toBeVisible(PRICING)
-    await expect(page.getByText(/ · [1-9]\d* cleared/)).toBeVisible()  })
+    await expect(page.getByText(/ · [1-9]\d* cleared/)).toBeVisible()
+  })
 
   // No call to Schwab from the page, and none off this machine at all from the server.
   expect(offMachine.filter((url) => /(^|\.)schwab(api)?\.com$/.test(new URL(url).hostname))).toEqual([])
   expect(readFileSync(OUTBOUND_LOG, 'utf8')).toBe('')
 })
 
-function escape(text: string) {
+function escapeRegExp(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
