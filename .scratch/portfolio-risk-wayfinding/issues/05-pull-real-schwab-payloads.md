@@ -1,7 +1,7 @@
 # Pull real Schwab payloads for your accounts
 
 Type: task
-Status: ready-for-human
+Status: resolved
 Blocked by: 04
 
 ## Question
@@ -59,3 +59,41 @@ An **Observation** is a fact read off one or more Captures. Observations are che
 **Still human:** Fill TOS row for `IREN  270115C00055000` in observations (or waive). Optionally resolve comment that CLI lives on main vs throwaway branch. Then mark done and unblock [12](12-can-historical-data-calibrate-shocks.md).
 
 **2026-12-07:** The captures this asks for exist: 43 files under `.local/schwab/captures/` from 2026-10-23 on, including account numbers, accounts with positions, quotes, chains and price history. The answer can be written from them. It now also unblocks implementation issue [03 Schwab client, fixtures, and Sync](../../portfolio-risk/issues/03-schwab-client-and-sync.md), which absorbs the old "Sync mapping" fog.
+
+## Answer
+
+Written 2026-12-07 from the captures `pnpm schwab capture` saved on 2026-10-23 and 24 (`.local/schwab/captures/`, gitignored): account numbers, accounts with positions, option and equity quotes, chains, and daily price history, for three Accounts. The throwaway script became the dev CLI (comment above). This repository is public, so the answer gives field names, signs and units only; the numbers in examples are made up.
+
+**Accounts.** `/trader/v1/accounts/accountNumbers` returns `accountNumber` and `hashValue` per Account; every later call takes the hash. `/trader/v1/accounts?fields=positions` returns a list of `{securitiesAccount, aggregatedBalance}`. All three of your Accounts report `type: MARGIN`, so the payload does not tell an IRA from a taxable margin account; the Account's name comes from you, not Schwab.
+
+**Positions.** Only two asset types appear in any capture: `EQUITY` (stocks and ETFs, including an OTC foreign share; `assetSubType` such as `ETF` is on the quote, not the position) and `OPTION` with `type: VANILLA`, calls and puts. No index options, mutual funds, money market, bonds or futures were held, so nothing in these Accounts is unpriceable today. Sync must still keep any other `assetType` as unpriced.
+
+| Field | Meaning |
+| --- | --- |
+| `longQuantity`, `shortQuantity` | Both non-negative. A short option has `longQuantity: 0` and a positive `shortQuantity`. Quantity is contracts for options, shares for equities. |
+| `averagePrice` | Per share, always positive, for long and short alike. It equals `taxLotAverageLongPrice` or `taxLotAverageShortPrice`. `averageLongPrice` and `averageShortPrice` can differ from it (rounded trade prices, or an adjusted basis) and are not what Schwab's open P/L uses. |
+| `marketValue` | Signed: negative for a short. Quantity × multiplier × Mark. |
+| `longOpenProfitLoss`, `shortOpenProfitLoss` | `marketValue` minus quantity × multiplier × `averagePrice` (long), or the credit minus the cost to close (short). |
+| `instrument.symbol` | The 21-character OCC form, root padded to six: `IREN  270115C00025000`. `underlyingSymbol` and `putCall` are given; strike and expiry are only in the symbol and `description`. |
+
+So **Total Cost** = quantity × multiplier × `averagePrice`, positive for a long and negative for a short (2 short calls at 3.00 is −600). Signed quantity = `longQuantity − shortQuantity`. The multiplier is not on the position; it is 100 for every option here and comes from the quote's `reference.multiplier`.
+
+**Balances.** `initialBalances`, `currentBalances` and `projectedBalances` have the same fields on all three Accounts. Use `currentBalances`:
+
+- **Net Liquidation Value** is `liquidationValue`. It equals the sum of the positions' `marketValue` plus `cashBalance` plus `marginBalance`, checked on all three Accounts to the cent.
+- **Cash** is `cashBalance + marginBalance`. While borrowing, `cashBalance` is 0 and `marginBalance` is negative (the margin owed), so Cash is negative, as the glossary says.
+- **Margin Cushion** inputs: `equity` (NLV less the long option value, since options are not marginable), `maintenanceRequirement`, `maintenanceCall` and `isInCall`. An Account with `marginBalance: 0` is not borrowing and has no Margin Cushion. The exact formula is [03 Schwab client, fixtures, and Sync](../../portfolio-risk/issues/03-schwab-client-and-sync.md)'s to settle.
+- Not used: `buyingPower`, `availableFunds`, `sma`, `equityPercentage` (the glossary avoids those terms).
+
+**Quotes and chains.**
+
+- Option quote, keyed by OCC symbol: `quote.mark`, `bidPrice`, `askPrice`, `underlyingPrice`, `volatility` (percent: 15.5 is 15.5%), Greeks per share (`theta` per day, `vega` per vol point), `theoreticalOptionValue`, `quoteTime` in epoch milliseconds. `reference` has `contractType` C or P, `exerciseType` A or E, `settlementType` P or A, `multiplier`, `expirationType`, and `deliverables` such as "100 SPY".
+- Equity quote `fundamental`: `divAmount` is the annual dividend in dollars, `divPayAmount` the dollars per payment, `divFreq` payments per year, `divYield` a percent, and `divExDate`, `nextDivExDate`, `divPayDate` ISO timestamps at midnight UTC. On a quarterly payer, `divAmount` = 4 × `divPayAmount`.
+- Chain: one `interestRate` per response at the root, a percent, not one per expiry. `volatility` and `dividendYield` are percents. Each expiry key is `YYYY-MM-DD:days`, and each contract's `daysToExpiration` is whole calendar days with no time of day. `expirationDate` is the instant itself, at 21:00 UTC (4:00 pm ET), and `lastTradingDay` is epoch milliseconds.
+- Daily price history: `candles` of `open`, `high`, `low`, `close`, `volume`, `datetime` in epoch milliseconds stamped 05:00 UTC (midnight US Central). A year is 252 candles.
+
+**Index options.** None are held, so the positions payload shows nothing about them. The live runs in [14](14-schwab-option-price-cli.md) cover the format: `XSP   261218C00768000` and `SPXW  261218C07700000`, European (`exerciseType: E`), with `settlementType` telling AM from PM settlement.
+
+**Schwab's IV against thinkorswim.** Not checked; it needs you at thinkorswim, and nothing in Sync depends on it. What is known: Schwab's `volatility` sits about 2 vol points below the IV of its own Mark ([15](15-rerun-analytical-probe-in-market-hours.md), [14](14-schwab-option-price-cli.md)), and the engine solves its own IV from the Mark ([ADR 0001](../../../docs/adr/0001-own-pricing-model.md)), so the gap does not reach any value the app shows.
+
+**Rate source and day count.** The chain's single `interestRate` and whole-day `daysToExpiration` suggest a flat rate and a whole-day count; the engine uses the Treasury.gov curve and calendar minutes instead ([06](06-pricing-inputs-and-models.md)).

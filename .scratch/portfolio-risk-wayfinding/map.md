@@ -6,8 +6,61 @@ Label: wayfinder:map
 
 A v1 spec at `.scratch/portfolio-risk/spec.md` plus numbered implementation issues in `.scratch/portfolio-risk/issues/`, ready for agents, with every decision a builder would otherwise have to guess already made.
 
+## Status board
+
+✅ Done · 🔄 In progress · 🟢 Ready to start · 🙋 Ready, needs you · ⛔ Blocked · ❔ Needs triage · 🚫 Out of scope
+
+Updated 2026-12-07. **Build:** 🟢 2 · ⛔ 5. **Decisions:** ✅ 17 · 🙋 1 · 🟢 2 · ❔ 1 · 🚫 1.
+
+### Build: the v1 spec's issues
+
+In build order. Spec: [`.scratch/portfolio-risk/spec.md`](../portfolio-risk/spec.md).
+
+| | # | Issue | Waiting on |
+| :-: | :-: | --- | --- |
+| 🟢 | 01 | [Engine host in the server](../portfolio-risk/issues/01-engine-host-in-the-server.md) | nothing |
+| 🟢 | 02 | [Domain schema](../portfolio-risk/issues/02-domain-schema.md) | nothing |
+| ⛔ | 03 | [Schwab client, fixtures, and Sync](../portfolio-risk/issues/03-schwab-client-and-sync.md) | 02 |
+| ⛔ | 04 | [Market inputs and beta](../portfolio-risk/issues/04-market-inputs-and-beta.md) | 01, 03 |
+| ⛔ | 05 | [Pricing service](../portfolio-risk/issues/05-pricing-service.md) | 04 |
+| ⛔ | 06 | [Promote the UI and remove the prototype](../portfolio-risk/issues/06-promote-the-ui.md) | 05 |
+| ⛔ | 07 | [End-to-end flow](../portfolio-risk/issues/07-end-to-end-flow.md) | 06 |
+
+### Decisions: open
+
+| | # | Ticket | Type | Next |
+| :-: | :-: | --- | --- | --- |
+| 🙋 | 11 | [How does the laptop serve the basecamp address?](issues/11-how-the-laptop-serves-the-basecamp-address.md) | grilling | A conversation with you. Comes after the v1 build. |
+| 🟢 | 21 | [Daily Mark-implied IV snapshot service](issues/21-daily-iv-snapshot-service.md) | task | Ready for an agent. |
+| 🟢 | 12 | [Can historical data calibrate and back-test Shocks?](issues/12-can-historical-data-calibrate-shocks.md) | research | Ready for a research agent. |
+| ❔ | 20 | [Engine: Greeks at a scenario point](issues/20-engine-greeks-at-a-scenario-point.md) | task | Decide whether it is still wanted. |
+
+### Decisions: done
+
+| | # | Ticket | Type |
+| :-: | :-: | --- | --- |
+| ✅ | 01 | [Core domain model and v1 scope](issues/01-core-domain-model-and-v1-scope.md) | grilling |
+| ✅ | 02 | [Can the Schwab Trader API supply our positions and market data?](issues/02-can-schwab-supply-positions-and-market-data.md) | research |
+| ✅ | 03 | [Where does the app run, and how do you reach it?](issues/03-where-does-the-app-run.md) | grilling |
+| ✅ | 04 | [Register the Schwab developer app](issues/04-register-the-schwab-developer-app.md) | task |
+| ✅ | 05 | [Pull real Schwab payloads for your accounts](issues/05-pull-real-schwab-payloads.md) | task |
+| ✅ | 06 | [Which pricing models and inputs should the engine use?](issues/06-pricing-inputs-and-models.md) | research |
+| ✅ | 07 | [How should Shocks behave?](issues/07-how-should-shocks-behave.md) | grilling |
+| ✅ | 08 | [What should the Portfolio view look like?](issues/08-portfolio-view-prototype.md) | prototype |
+| ✅ | 09 | [What should the Scenario and Compare views look like?](issues/09-scenario-and-compare-views-prototype.md) | prototype |
+| ✅ | 13 | [Scaffold the app so prototypes run on the real stack](issues/13-scaffold-the-app.md) | task |
+| ✅ | 14 | [`schwab option price` CLI](issues/14-schwab-option-price-cli.md) | task |
+| ✅ | 15 | [Re-run the ANALYTICAL chain probe during a market-hours weekday](issues/15-rerun-analytical-probe-in-market-hours.md) | task |
+| ✅ | 16 | [Pricing engine package](issues/16-pricing-engine-package.md) | task |
+| ✅ | 17 | [Engine inputs: Treasury rate and dividend schedule](issues/17-engine-rate-and-dividend-inputs.md) | task |
+| ✅ | 18 | [Engine worker (`pricing-worker`)](issues/18-engine-worker.md) | task |
+| ✅ | 19 | [Engine worker: fixes from the review](issues/19-engine-worker-review-fixes.md) | task |
+| ✅ | 22 | [How should v1 be sliced?](issues/22-how-should-v1-be-sliced.md) | grilling |
+| 🚫 | 10 | [How well does vision extraction read your real screenshots?](issues/10-screenshot-extraction-prototype.md) | prototype |
+
 ## Notes
 
+- Keep the Status board current: whenever a ticket or build issue is claimed, resolved, unblocked, or ruled out, change its row and the counts in the same edit.
 - Domain: a personal options-and-equities risk tool for Schwab accounts. Use the vocabulary in `GLOSSARY.md`; flag any new term instead of drifting to a synonym. Read `docs/adr/` before deciding anything that touches pricing, holdings sources, hosting, Schwab access, or agent control of a Portfolio.
 - Crossing the Portfolio Loss Threshold opens a Simulated Portfolio and the Compare view in v1. The guided loop that adjusts that book is v2. Each control is one function, exposed as a WebMCP tool and through one MCP endpoint at the Tailscale address. Tools return rich data, such as the Shock list, and the agent draws conclusions. Tool names are not chosen yet ([ADR 0005](../../docs/adr/0005-scenario-controls-are-webmcp-tools.md)).
 - Grilling tickets: call the "grilling" and "domain-modeling" skills. Prototype tickets: the "prototype" skill. Research tickets: the "research" skill, findings on a throwaway `research/<name>` branch (this repo has no remote yet, so branches stay local).
@@ -32,14 +85,17 @@ A v1 spec at `.scratch/portfolio-risk/spec.md` plus numbered implementation issu
 - [Re-run of the ANALYTICAL probe in market hours](issues/15-rerun-analytical-probe-in-market-hours.md): run Monday 2026-10-26, 09:48 to 09:51 ET (inside the first 15 minutes, by the user's choice), on SPY, SPX and XSP. Both gaps survive live quotes: Schwab's IV sits 1.5 to 2 vol points below the IV of its own mark and jumps between adjacent strikes, and the default theoretical is 0.6 to 0.9 below Black-Scholes at Schwab's displayed inputs. The default theoretical still implies about 0.04%; `ANALYTICAL` honours a passed rate. SPX and XSP theoreticals are European. The cross-check in ticket 14 uses `ANALYTICAL` with our inputs, never the default theoretical.
 - [What should the Scenario and Compare views look like?](issues/09-scenario-and-compare-views-prototype.md): Grid + curves. The builder (SPY moves, IV Shifts, days forward, beta overrides) and the worst Shock on top, then Grid and Risk curves tabs over one selected Shock with contributions by Underlying and Position. Beta overrides stay in v1, in the builder. Compare stacks both grids and their difference.
 - [How should v1 be sliced?](issues/22-how-should-v1-be-sliced.md): the spec and seven implementation issues in `.scratch/portfolio-risk/`. Engine host and schema first, then Schwab Sync, market inputs, pricing, the UI promoted with the prototype removed, and an end-to-end flow. The app keeps its own Schwab mapping in TypeScript; the engine's input builders become worker requests. Tailscale serving and the MCP tools come after.
+- [`schwab option price` CLI](issues/14-schwab-option-price-cli.md): `pnpm schwab option price` reprices one option with our engine from live Schwab quotes (theoretical, expiry and sell modes, the ANALYTICAL cross-check), live-verified on IREN, SPY, XSP and SPXW and merged into `main`. Our Mark-implied IV runs about 2 vol points above Schwab's.
+- [Pull real Schwab payloads for your accounts](issues/05-pull-real-schwab-payloads.md): Total Cost is quantity × multiplier × `averagePrice`, signed by `shortQuantity` (both quantities are non-negative). NLV is `liquidationValue`, Cash is `cashBalance + marginBalance`. Only `EQUITY` and `OPTION` are held, all three Accounts report `MARGIN`, and dividend amounts are dollars while yields, vols and the chain rate are percents.
 
 ## Not yet specified
 
-- **Market data budget:** refresh cadence for quotes, chains, and price history, cache lifetimes, and staying under about 120 requests per minute with many Underlyings. Waits on the real payloads.
+- **Market data budget:** refresh cadence for quotes, chains, and price history, cache lifetimes, and staying under about 120 requests per minute with many Underlyings. The payloads are in (05); this waits on the pricing service's real call pattern.
 - **Settings inventory:** which settings exist beyond beta lookback, IV shift mode, and the P/L baseline (for example the 15-minute sync age), and which scopes each allows. Comes into view as the prototypes surface what you want to change.
 
 ## Out of scope
 
+- Path B for the [`schwab option price` CLI](issues/14-schwab-option-price-cli.md): composing the OCC symbol from root, expiry, strike and right flags. A CLI convenience the v1 app does not need.
 - [Screenshot import](issues/10-screenshot-extraction-prototype.md): reading thinkorswim and schwab.com screenshots into a Simulated Portfolio. Dropped on 2026-12-07 because you no longer need it; Simulated Portfolios start empty or as a copy.
 - The v2 agentic flow that proposes hold, add, and trim rules from historical data, tuned by a prompt. A separate effort once v1 ships.
 - Strategy detection, Monte Carlo and VaR, correlated shocks and volatility skew, a combined view across Accounts, and futures, futures options, and mutual funds. Roadmap items beyond v1.

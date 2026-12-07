@@ -1,7 +1,7 @@
 # `schwab option price` CLI
 
 Type: task
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: none. [16](16-pricing-engine-package.md), [17](17-engine-rate-and-dividend-inputs.md), [18](18-engine-worker.md) and [19](19-engine-worker-review-fixes.md) are resolved, so the engine is built (builds on [06](06-pricing-inputs-and-models.md), [ADR 0001](../../../docs/adr/0001-own-pricing-model.md) and [ADR 0007](../../../docs/adr/0007-pricing-engine-is-a-python-worker.md)). Revised 2026-10-26 against what the engine actually does; see the comment at the bottom.
 
@@ -390,3 +390,5 @@ Built on branch `feat/schwab-option-price-cli` (worktree `../investor-basecamp-w
 **Error paths run live:** NDX fails before any network call; a symbol with no quote says to check the OCC symbol; `--dte 400` and a past `--as-of` point at `--offline`; a live `--as-of` on `theoretical` points at `--dte`, `sell` and `--offline`.
 
 **Left alone.** No engine price changed. One bug was found and fixed in my own code by a test: `settlement − timedelta(days=n)` on a New York datetime is wall-clock arithmetic and is an hour off across the 2026-11-01 fall-back, so the settlement is converted to UTC first.
+
+**Closed 2026-12-07.** Phases 1 to 3 were reviewed (fixes in `86290e6`: no Greeks under `--dte`, the IV gap with `--vol`, the forward echoed as priced, no truthiness defaults) and landed on `main` as a fast-forward of `feat/schwab-option-price-cli` (head `4cd1b9a`), so "not merged" above is out of date. `pnpm schwab option price` is the command in `tools/schwab/README.md`. Phase 4, Path B (composing the OCC symbol from flags), was not built and is not on the route to the v1 spec, so it is listed under the map's Out of scope rather than kept open here.
