@@ -135,7 +135,7 @@ interface SchwabQuoteReference {
 }
 
 /** The `fundamental` block of an equity or index quote. */
-interface SchwabFundamental {
+export interface SchwabFundamental {
   /** Annual dividend, dollars. */
   divAmount?: number
   /** Dollars per payment. */

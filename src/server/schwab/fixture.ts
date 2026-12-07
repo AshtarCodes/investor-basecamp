@@ -17,14 +17,27 @@ import type { SchwabAccount } from './types.ts'
 //
 // Holdings: IREN, SPY and SATA shares, IREN calls (long and short), a short
 // IREN put, a long XSP put, and SWVXX (a MUTUAL_FUND, which v1 cannot price).
-// Quotes: IREN, SPY, SATA, $XSP, and every option held plus the XSP 768 call.
+// Quotes: IREN, SPY, SATA, $XSP, and every option held plus the XSP 768 call, the SPY Jan 2027
+// 765 call and the SATA Nov 2026 95 put. No option quote was captured for those last two: each
+// is its chain row's fields under a quote's names, with the chain's underlyingPrice.
 // Chains: IREN, SATA, $XSP and SPY. Price history: IREN, SPY (252 daily
-// candles) and SATA (239).
+// candles) and SATA (239), daily; a weekly or monthly query gets them rolled up.
 //
 // The files are served as opaque JSON bodies, as Schwab's are; the client's
 // types apply once the client reads them back.
 
 type ExpDateMap = Record<string, Record<string, unknown[]>>
+interface FixtureCandle {
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+  datetime: number
+}
+interface FixtureHistory {
+  candles: FixtureCandle[]
+}
 interface FixtureChain {
   callExpDateMap: ExpDateMap
   putExpDateMap: ExpDateMap
@@ -32,7 +45,7 @@ interface FixtureChain {
 
 const knownQuotes = new Map<string, object>(Object.entries(quotes))
 const knownChains = new Map<string, FixtureChain>(Object.entries(chains))
-const knownHistories = new Map<string, object>(Object.entries(priceHistory))
+const knownHistories = new Map<string, FixtureHistory>(Object.entries(priceHistory))
 
 interface FixtureOptions {
   /** Every request answers Schwab's 401, as an expired token does. */
@@ -72,7 +85,8 @@ function route(url: URL, options: FixtureOptions): Response {
     }
     case '/marketdata/v1/pricehistory': {
       const history = knownHistories.get(param('symbol') ?? '')
-      return json(history ?? { symbol: param('symbol'), empty: true, candles: [] })
+      if (!history) return json({ symbol: param('symbol'), empty: true, candles: [] })
+      return json(rollUp(history, param('frequencyType') ?? 'daily'))
     }
     default:
       return json({ errors: [{ status: '404', title: 'Not Found' }] }, 404)
@@ -114,4 +128,31 @@ function filterChain(chain: FixtureChain, query: URLSearchParams) {
     .flatMap((map) => Object.values(map).flatMap((byStrike) => Object.values(byStrike)))
     .reduce((n, rows) => n + rows.length, 0)
   return { ...chain, callExpDateMap, putExpDateMap, numberOfContracts }
+}
+
+const NEW_YORK_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' })
+
+/**
+ * The fixture holds daily candles only. A weekly (Monday to Friday) or monthly query gets them
+ * rolled up, one candle per period: its first open and time, last close, high, low and volume.
+ */
+function rollUp(history: FixtureHistory, frequencyType: string) {
+  if (frequencyType !== 'weekly' && frequencyType !== 'monthly') return history
+  const periodOf = (candle: FixtureCandle) => {
+    const date = NEW_YORK_DATE.format(candle.datetime)
+    if (frequencyType === 'monthly') return date.slice(0, 7)
+    const day = new Date(`${date}T00:00:00Z`)
+    day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7))
+    return day.toISOString().slice(0, 10)
+  }
+  const periods = Map.groupBy(history.candles, periodOf)
+  const candles = [...periods.values()].map((days) => ({
+    open: days[0].open,
+    high: Math.max(...days.map((d) => d.high)),
+    low: Math.min(...days.map((d) => d.low)),
+    close: days.at(-1)!.close,
+    volume: days.reduce((sum, d) => sum + d.volume, 0),
+    datetime: days[0].datetime,
+  }))
+  return { ...history, candles }
 }

@@ -63,7 +63,7 @@ export class SchwabReconnectError extends Error {
 }
 
 /** Any other failed Schwab response. The body is not kept: it may echo account data. */
-class SchwabRequestError extends Error {
+export class SchwabRequestError extends Error {
   constructor(
     readonly status: number,
     readonly path: string,
