@@ -14,7 +14,11 @@ Server code prices through `pricingEngine()` in `src/server/pricing/engine.ts`: 
 
 ## Market inputs
 
-Schwab payloads become worker requests in `src/server/market/`, the app's own copy of the mapping (spec decision 1): `marketInputs` gives each option Position a ready `PriceRequest` at its Mark, or a refusal for that Position alone (a quote over 30 minutes old is refused). `betasForScenario` refreshes stored betas once per New York date. Read Schwab through `marketDataClient()`, which caches market data for a minute.
+Schwab payloads become worker requests in `src/server/market/`, the app's own copy of the mapping (spec decision 1): `marketInputs` gives each option Position a ready `PriceRequest` at its Mark, or a refusal for that Position alone (a quote more than 30 minutes older than the fetch's newest quote is refused; that newest quoteTime is `asOf`, the market data's timestamp, while valuation stays at the caller's `now`). `betasForScenario` refreshes stored betas once per New York date. Read Schwab through `marketDataClient()`, which caches market data for a minute.
+
+## Pricing service
+
+`src/server/risk/functions.ts` holds the server functions for every value and edit (spec slice 5), one each, so the ADR 0005 tools can wrap them: each validates its input in `input.ts` and calls a data function in `src/server/portfolio/`, a service function in `service.ts`, or Sync (`syncAccounts`) with the session's user. Keep them thin; the work and its tests live in `service.ts` (the worker and Schwab calls) and `shock-list.ts` (the pure Shock P/L arithmetic). Fixture mode values everything at `FIXTURE_NOW`, the fixture market's own time. Until a route imports `functions.ts`, `knip.json` lists it as an entry; remove that entry then.
 
 ## Session gate
 

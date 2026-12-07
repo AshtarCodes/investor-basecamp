@@ -1,6 +1,6 @@
 # Pricing service
 
-Status: ready-for-agent
+Status: done
 Blocked by: [04](04-market-inputs-and-beta.md)
 
 ## What

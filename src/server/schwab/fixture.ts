@@ -43,6 +43,13 @@ interface FixtureChain {
   putExpDateMap: ExpDateMap
 }
 
+/**
+ * The valuation instant in fixture mode: just after the newest fixture quote (2026-10-26 14:49
+ * UTC). The wall clock is weeks past the quotes, and the IREN Nov 2026 put would already have
+ * expired by it.
+ */
+export const FIXTURE_NOW = new Date('2026-10-26T15:00:00Z')
+
 const knownQuotes = new Map<string, object>(Object.entries(quotes))
 const knownChains = new Map<string, FixtureChain>(Object.entries(chains))
 const knownHistories = new Map<string, FixtureHistory>(Object.entries(priceHistory))
