@@ -1,6 +1,6 @@
 # End-to-end flow
 
-Status: ready-for-agent
+Status: done
 Blocked by: [06](06-promote-the-ui.md)
 
 ## What
