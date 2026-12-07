@@ -1,9 +1,10 @@
 """The long-lived pricing worker: JSON lines on stdin, JSON lines on stdout (ADR 0007).
 
-One request at a time, in order. A `price` runs in this process; a `batch` fans out to a warm
-process pool, one contract per task. The ready line is printed once this process and every pool
-process have priced a throwaway option. The protocol has its own file descriptor, and fd 1 is
-pointed at stderr, so a stray print or QuantLib's C++ output cannot corrupt a response line.
+One request at a time, in order. A `price`, `rate`, `dividends` or `forward` runs in this
+process; a `batch` fans out to a warm process pool, one contract per task. The ready line is
+printed once this process and every pool process have priced a throwaway option. The protocol
+has its own file descriptor, and fd 1 is pointed at stderr, so a stray print or QuantLib's C++
+output cannot corrupt a response line.
 Exit code 0 on stdin close and on SIGTERM; 2 on an invalid pool size.
 """
 
@@ -16,11 +17,13 @@ import sys
 import traceback
 from collections.abc import Mapping, Sequence
 from concurrent.futures.process import BrokenProcessPool
+from pathlib import Path
 from types import FrameType
 from typing import TextIO
 
 from pydantic import TypeAdapter, ValidationError
 
+from pricing_engine import inputs
 from pricing_engine.errors import ErrorCode, WorkerError
 from pricing_engine.pool import Pool, price_contract_safely, report, warm_up
 from pricing_engine.pricer import price
@@ -28,17 +31,25 @@ from pricing_engine.protocol import (
     REQUEST_TYPES,
     BatchMessage,
     BatchResult,
+    DividendsMessage,
     Failure,
+    ForwardMessage,
     PriceMessage,
+    RateMessage,
     Ready,
+    Request,
     RequestId,
     Response,
     Success,
 )
+from pricing_engine.treasury import TreasuryCurves
 
 # Pool size when neither `--workers` nor PRICING_WORKERS says otherwise. Measured in AGENTS.md.
 DEFAULT_WORKERS = 4
 WORKERS_ENV = "PRICING_WORKERS"
+# A directory where fetched Treasury.gov months are kept for a day, so a restarted worker starts
+# warm. Unset, the months are kept in memory only.
+TREASURY_CACHE_ENV = "PRICING_TREASURY_CACHE"
 
 response_adapter: TypeAdapter[Response] = TypeAdapter(Response)
 
@@ -86,7 +97,22 @@ def run_batch(message: BatchMessage, pool: Pool) -> BatchResult:
     return BatchResult(contracts=pool.map(price_contract_safely, jobs))
 
 
-def handle(line: str, pool: Pool) -> Response:
+def answer(message: Request, pool: Pool, curves: TreasuryCurves) -> Success:
+    match message:
+        case PriceMessage():
+            result = price(message)
+        case BatchMessage():
+            result = run_batch(message, pool)
+        case RateMessage():
+            result = inputs.rate(message, curves)
+        case DividendsMessage():
+            result = inputs.dividends(message)
+        case ForwardMessage():
+            result = inputs.forward(message)
+    return Success(id=message.id, result=result)
+
+
+def handle(line: str, pool: Pool, curves: TreasuryCurves) -> Response:
     """The response to one request line. Never raises: every failure is a `Failure`."""
     try:
         raw = json.loads(line)
@@ -107,9 +133,7 @@ def handle(line: str, pool: Pool) -> Response:
     except ValidationError as error:
         return fail(request_id, "invalid_request", describe(error))
     try:
-        if isinstance(message, PriceMessage):
-            return Success(id=message.id, result=price(message))
-        return Success(id=message.id, result=run_batch(message, pool))
+        return answer(message, pool, curves)
     except BrokenProcessPool as error:
         # A pool process died (a QuantLib crash, an OOM kill). Replace the pool and report this
         # request as failed; the caller retries once. Retrying here would repeat a crash.
@@ -132,11 +156,16 @@ def exit_on_sigterm(signum: int, frame: FrameType | None) -> None:
     raise SystemExit(0)
 
 
-def serve(stdin: TextIO, out: TextIO, pool: Pool) -> None:
+def serve(stdin: TextIO, out: TextIO, pool: Pool, curves: TreasuryCurves) -> None:
     write(out, Ready(pid=os.getpid(), workers=pool.size))
     while line := stdin.readline():
         if line.strip():
-            write(out, handle(line, pool))
+            write(out, handle(line, pool, curves))
+
+
+def treasury_curves(environ: Mapping[str, str]) -> TreasuryCurves:
+    cache_dir = environ.get(TREASURY_CACHE_ENV)
+    return TreasuryCurves(cache_dir=Path(cache_dir) if cache_dir else None)
 
 
 def main() -> None:
@@ -152,7 +181,7 @@ def main() -> None:
     try:
         warm_up()
         pool.start()
-        serve(sys.stdin, out, pool)
+        serve(sys.stdin, out, pool, treasury_curves(os.environ))
     finally:
         pool.stop()
 

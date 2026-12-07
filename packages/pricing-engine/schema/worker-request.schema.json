@@ -148,6 +148,145 @@
       "title": "Contract",
       "type": "object"
     },
+    "DividendsMessage": {
+      "additionalProperties": false,
+      "description": "The cash dividends from the New York date of `valuation` to the expiry\n(`project_dividends`). The fields are Schwab's quote fundamentals, already parsed.",
+      "properties": {
+        "div_freq": {
+          "minimum": 0,
+          "title": "Div Freq",
+          "type": "integer"
+        },
+        "div_pay_amount": {
+          "minimum": 0,
+          "title": "Div Pay Amount",
+          "type": "number"
+        },
+        "div_yield": {
+          "minimum": 0,
+          "title": "Div Yield",
+          "type": "number"
+        },
+        "expiry": {
+          "format": "date",
+          "title": "Expiry",
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Id"
+        },
+        "next_div_ex_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Div Ex Date"
+        },
+        "type": {
+          "const": "dividends",
+          "title": "Type",
+          "type": "string"
+        },
+        "valuation": {
+          "format": "date-time",
+          "title": "Valuation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "valuation",
+        "expiry",
+        "next_div_ex_date",
+        "div_pay_amount",
+        "div_freq",
+        "div_yield"
+      ],
+      "title": "DividendsMessage",
+      "type": "object"
+    },
+    "ForwardMessage": {
+      "additionalProperties": false,
+      "description": "The put-call parity forward (`parity_forward`) from a call and a put Mark at one strike,\nover the Remaining life from `valuation` to the contract's Settlement instant.",
+      "properties": {
+        "call_mark": {
+          "minimum": 0,
+          "title": "Call Mark",
+          "type": "number"
+        },
+        "expiry": {
+          "format": "date",
+          "title": "Expiry",
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Id"
+        },
+        "put_mark": {
+          "minimum": 0,
+          "title": "Put Mark",
+          "type": "number"
+        },
+        "rate": {
+          "title": "Rate",
+          "type": "number"
+        },
+        "root": {
+          "title": "Root",
+          "type": "string"
+        },
+        "strike": {
+          "exclusiveMinimum": 0,
+          "title": "Strike",
+          "type": "number"
+        },
+        "type": {
+          "const": "forward",
+          "title": "Type",
+          "type": "string"
+        },
+        "valuation": {
+          "format": "date-time",
+          "title": "Valuation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "root",
+        "expiry",
+        "strike",
+        "valuation",
+        "call_mark",
+        "put_mark",
+        "rate"
+      ],
+      "title": "ForwardMessage",
+      "type": "object"
+    },
     "Numerics": {
       "additionalProperties": false,
       "description": "Numerical settings. The defaults suit a single price; use 50 by 100 for a Shock grid.",
@@ -382,6 +521,58 @@
       "title": "PriceRequest",
       "type": "object"
     },
+    "RateMessage": {
+      "additionalProperties": false,
+      "description": "The Treasury rate for an expiry (`TreasuryCurves.rate`) on the New York date of\n`valuation`. `fallback_percent` is Schwab's chain `interestRate`, used with no curve.",
+      "properties": {
+        "expiry": {
+          "format": "date",
+          "title": "Expiry",
+          "type": "string"
+        },
+        "fallback_percent": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fallback Percent"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Id"
+        },
+        "type": {
+          "const": "rate",
+          "title": "Type",
+          "type": "string"
+        },
+        "valuation": {
+          "format": "date-time",
+          "title": "Valuation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "valuation",
+        "expiry",
+        "fallback_percent"
+      ],
+      "title": "RateMessage",
+      "type": "object"
+    },
     "Shock": {
       "additionalProperties": false,
       "description": "One cell of a Scenario, for one contract's Underlying.\n\n`spot_move` is that Underlying's Beta-weighted Move, which the caller has already worked out,\nas a fraction of spot (-0.05 is down 5%). `iv_shift` is added to the contract's IV\nas a decimal (0.02 is 2 vol points) in `absolute` mode, or scales it (0.25 is +25%) in\n`proportional` mode. `days_forward` is calendar days.",
@@ -435,7 +626,10 @@
   "discriminator": {
     "mapping": {
       "batch": "#/$defs/BatchMessage",
-      "price": "#/$defs/PriceMessage"
+      "dividends": "#/$defs/DividendsMessage",
+      "forward": "#/$defs/ForwardMessage",
+      "price": "#/$defs/PriceMessage",
+      "rate": "#/$defs/RateMessage"
     },
     "propertyName": "type"
   },
@@ -445,6 +639,15 @@
     },
     {
       "$ref": "#/$defs/BatchMessage"
+    },
+    {
+      "$ref": "#/$defs/RateMessage"
+    },
+    {
+      "$ref": "#/$defs/DividendsMessage"
+    },
+    {
+      "$ref": "#/$defs/ForwardMessage"
     }
   ]
 }
